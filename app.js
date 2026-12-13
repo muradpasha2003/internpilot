@@ -3,6 +3,7 @@
  * No framework, no build step. Everything is stored in this browser.
  */
 import { checkPosting, computeOdds } from './verify.js';
+import { SEARCH_ENDPOINT } from './config.js';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -216,6 +217,7 @@ async function runCheck() {
       url: isUrl ? raw : '',
       text: isUrl ? '' : raw,
       profile,
+      searchEndpoint: SEARCH_ENDPOINT,
     });
     lastResult = result;
     renderResult(result);

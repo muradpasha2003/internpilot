@@ -477,6 +477,62 @@ export function computeOdds(posting, profile) {
 }
 
 /* ------------------------------------------------------------------ */
+/* duplicate wording (needs a search proxy; see docs/duplicate-check.md) */
+/* ------------------------------------------------------------------ */
+
+export function pickPhrase(text, minWords = 8, maxWords = 14) {
+  const sentences = (text || '')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/\S+@\S+/g, ' ')
+    .replace(/\b\d{8,}\b/g, ' ')
+    .split(/[\n.!?؛]+/);
+  let best = '';
+  for (const s of sentences) {
+    const words = s.trim().split(/\s+/).filter((w) => /[A-Za-z\u0600-\u06FF]{2,}/.test(w));
+    if (words.length >= minWords && words.length <= maxWords && words.join(' ').length > best.length) {
+      best = words.join(' ');
+    }
+  }
+  return best.trim();
+}
+
+/**
+ * Ask the search proxy whether this exact wording appears elsewhere.
+ * Returns { ok, domains, matches, error }.
+ */
+export async function searchDuplicates(text, endpoint, excludeDomains = [], timeoutMs = 15000) {
+  const out = { ok: false, domains: [], matches: [], error: null };
+  const phrase = pickPhrase(text);
+  if (!endpoint) { out.error = 'no search endpoint configured'; return out; }
+  if (!phrase) { out.error = 'no usable phrase in the text'; return out; }
+  try {
+    const r = await withTimeout(
+      fetch(endpoint + '?q=' + encodeURIComponent('"' + phrase + '"')),
+      timeoutMs,
+    );
+    if (!r.ok) { out.error = 'search answered ' + r.status; return out; }
+    const j = await r.json();
+    const results = Array.isArray(j.results) ? j.results : [];
+    const skip = new Set(excludeDomains.filter(Boolean));
+    const seen = new Set();
+    for (const item of results) {
+      const host = registrableDomain(hostOf(item.url || ''));
+      if (!host || skip.has(host)) continue;
+      if (BOARDS[host] && BOARDS[host].trust !== 'low') continue;
+      if (seen.has(host)) continue;
+      seen.add(host);
+      out.matches.push({ domain: host, title: item.title || '', url: item.url || '' });
+    }
+    out.domains = [...seen];
+    out.ok = true;
+    return out;
+  } catch (e) {
+    out.error = e.message || 'search failed';
+    return out;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* the check                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -493,7 +549,7 @@ const yearsBetween = (later, iso) => {
  *   input: { url?, text? }  — either, or both
  *   profile: { year, major, skills[], experienceMonths, english }
  */
-export async function checkPosting({ url = '', text = '', profile = null, now = new Date() } = {}) {
+export async function checkPosting({ url = '', text = '', profile = null, now = new Date(), searchEndpoint = '' } = {}) {
   const cleanUrl = url && /^https?:\/\//i.test(url.trim()) ? url.trim() : (findUrls(text)[0] || '');
   let body = (text || '').trim();
   const signals = [];
@@ -777,11 +833,36 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
       null);
   }
 
-  /* --- not checkable in v1 ----------------------------------------- */
-  add('duplicates', 'unknown',
-    L('Same text posted elsewhere', 'نفس النص في أماكن تانية'),
-    L('Not checked yet: this version has no search index to match the text against other sites, and it says so instead of pretending.', 'مش بيتفحص حاليًا: النسخة دي مفيهاش محرك بحث يطابق النص مع مواقع تانية، وبنقول كده بدل ما نخمّن.'),
-    null);
+  /* --- same wording elsewhere --------------------------------------- */
+  if (searchEndpoint && analysisText.length > 200) {
+    const dup = await searchDuplicates(analysisText, searchEndpoint, [postingDomain]);
+    if (!dup.ok) {
+      add('duplicates', 'unknown',
+        L('Same text posted elsewhere', 'نفس النص في أماكن تانية'),
+        L(`The wording search could not run (${dup.error || 'no answer'}), so this is unchecked.`, `بحث الصياغة ما اشتغلش (${dup.error || 'مفيش رد'})، فالحاجة دي مااتفحصتش.`),
+        { error: dup.error });
+    } else if (!dup.domains.length) {
+      add('duplicates', 'ok',
+        L('Same text posted elsewhere', 'نفس النص في أماكن تانية'),
+        L('The exact wording was not found on any other site.', 'الصياغة دي مش موجودة على أي موقع تاني.'),
+        { domains: [] });
+    } else if (dup.domains.length <= 2) {
+      add('duplicates', 'info',
+        L('Same text posted elsewhere', 'نفس النص في أماكن تانية'),
+        L(`The same wording also appears on ${dup.domains.join(', ')}. Cross-posting is normal, but check whether it is the same employer.`, `نفس الصياغة موجودة كمان على ${dup.domains.join('، ')}. إعادة النشر عادية، بس شوف إذا كان نفس صاحب العمل.`),
+        { domains: dup.domains });
+    } else {
+      add('duplicates', 'warn',
+        L('Same text posted elsewhere', 'نفس النص في أماكن تانية'),
+        L(`The identical wording appears on ${dup.domains.length} other sites (${dup.domains.slice(0, 4).join(', ')}). One ad copied everywhere is a common harvesting pattern.`, `نفس الصياغة موجودة على ${dup.domains.length} مواقع تانية (${dup.domains.slice(0, 4).join('، ')}). إعلان واحد منسوخ في كل حتة نمط شائع لجمع البيانات.`),
+        { domains: dup.domains });
+    }
+  } else {
+    add('duplicates', 'unknown',
+      L('Same text posted elsewhere', 'نفس النص في أماكن تانية'),
+      L('Not checked: this version has no search index to match the text against other sites, and it says so instead of pretending.', 'مش بيتفحص: النسخة دي مفيهاش محرك بحث يطابق النص مع مواقع تانية، وبنقول كده بدل ما نخمّن.'),
+      null);
+  }
 
   /* --- score -------------------------------------------------------- */
   const weights = { bad: 3, warn: 1.25, ok: -0.75, info: 0, unknown: 0 };
