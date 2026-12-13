@@ -2,7 +2,7 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting } from './verify.js';
+import { checkPosting, computeOdds } from './verify.js';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -561,7 +561,10 @@ document.getElementById('profileForm').addEventListener('submit', (e) => {
   const saved = document.getElementById('profileSaved');
   saved.hidden = false;
   setTimeout(() => { saved.hidden = true; }, 1800);
-  if (lastResult) renderResult({ ...lastResult, odds: null });
+  if (lastResult) {
+    lastResult = { ...lastResult, odds: computeOdds(lastResult.posting, profile) };
+    renderResult(lastResult);
+  }
 });
 
 /* ------------------------------------------------------------------ */
