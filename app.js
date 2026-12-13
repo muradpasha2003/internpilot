@@ -3,7 +3,7 @@
  * No framework, no build step. Everything is stored in this browser.
  */
 import { checkPosting, computeOdds } from './verify.js';
-import { SEARCH_ENDPOINT } from './config.js';
+import { SEARCH_ENDPOINT } from './config.js?v=1797199527';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
