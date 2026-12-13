@@ -316,21 +316,28 @@ const FEE_PATTERNS = [
   /رسوم\s*(?:تقديم|تسجيل|تدريب|اشتراك)/,
   /(?:تدفع|دفع)\s*(?:مبلغ|رسوم|مقابل)/,
   /مقابل\s*مادي/,
-  /كفالة\s*مالية/,
+  /كفال[هة]\s*مالي[هة]/,
 ];
 
 const NEGATED_FEE = /\b(?:no|never|without)\s+(?:any\s+)?(?:fee|fees|charge|payment)\b|بدون\s*(?:رسوم|مقابل)|مجان(?:ا|اً)/i;
 
+const stripArabic = (x) => (x || '')
+  .replace(/[\u064B-\u0652\u0670\u06D6-\u06ED]/g, '')
+  .replace(/\u0640/g, '')
+  .replace(/[\u0623\u0625\u0622]/g, '\u0627')
+  .replace(/\u0649/g, '\u064A')
+  .replace(/\u0629/g, '\u0647');
+
 export function analyseText(text) {
-  const t = text || '';
+  const t = stripArabic(text || '');
   const lower = t.toLowerCase();
   const feeHit = FEE_PATTERNS.some((re) => re.test(t));
   const feeNegated = NEGATED_FEE.test(t);
   const whatsapp = /\bwhats\s?app\b|واتس|واتساب|wa\.me\//i.test(t);
   const telegram = /\btelegram\b|تلجرام|تليجرام|t\.me\//i.test(t);
   const dmOnly = /(?:send|drop)\s+(?:me\s+)?(?:a\s+)?(?:dm|message)\b|كلمني\s*(?:خاص|على الخاص)|ابعتلى\s*(?:خاص|رسالة)/i.test(t);
-  const urgency = /\b(?:urgent(?:ly)?|asap|immediately|apply now|limited seats|hiring now)\b|مطلوب\s*فور|بسرعة|عدد\s*محدود/i.test(t);
-  const noExp = /\bno\s+(?:previous\s+)?experience\s+(?:needed|required|necessary)\b|بدون\s*خبرة|لا\s*يشترط\s*الخبرة/i.test(t);
+  const urgency = /\b(?:urgent(?:ly)?|asap|immediately|apply now|limited seats|hiring now)\b|مطلوب\s*فور|بسرعه|عدد\s*محدود|اماكن\s*محدوده|قدم\s*حالا|سارع/i.test(t);
+  const noExp = /\bno\s+(?:previous\s+)?experience\s+(?:needed|required|necessary)\b|بدون\s*خبر[هة]|لا\s*يشترط\s*الخبر[هة]/i.test(t);
   const bigMoney = /\b(?:earn|salary|up\s*to)\b[^.\n]{0,40}\b\d{2,3}[,.]?\d{0,3}\s*(?:egp|le|k)\b|ربح\s*\d+/i.test(t);
 
   const skills = SKILL_WORDS.filter((s) => {
@@ -348,11 +355,11 @@ export function analyseText(text) {
 
   let ageDays = null;
   const d1 = t.match(/posted\s+(\d{1,3})\s*(day|days|hour|hours|week|weeks|month|months)\s+ago/i);
-  const d2 = t.match(/نشر(?:ت)?\s*(?:منذ)?\s*(\d{1,3})\s*(يوم|ساعة|ساعات|أسبوع|اسابيع|أسابيع|شهر|شهور)/);
+  const d2 = t.match(/نشر(?:ت)?\s*(?:منذ)?\s*(\d{1,3})\s*(يوم|ايام|ساعه|ساعات|اسبوع|اسابيع|شهر|شهور)/);
   const unit = (u) => {
     u = u.toLowerCase();
     if (u.startsWith('hour') || u.startsWith('ساعة')) return 1 / 24;
-    if (u.startsWith('day') || u.startsWith('يوم')) return 1;
+    if (u.startsWith('day') || u.startsWith('يوم') || u.startsWith('ايام')) return 1;
     if (u.startsWith('week') || u.startsWith('أسبوع') || u.startsWith('اسبوع')) return 7;
     return 30;
   };

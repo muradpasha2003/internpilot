@@ -279,3 +279,17 @@ button, .as-button {
   .banner { border-color: #4a3a12; color: #fcd34d; }
   .banner b { color: #fde68a; }
 }
+
+/* Mixed-direction text: each block follows the direction of its own first
+   strong character, so English inside the Arabic UI stays LTR with its
+   punctuation attached, and Arabic keeps RTL. */
+.verdict h2, .verdict p, .verdict .counts,
+.signal-label, .signal-detail,
+.odds .level, .odds li,
+.app-role, .app-company, .app-meta,
+.banner div, .empty, .paste-body, .card-title,
+textarea, input[type="text"], input[type="url"] {
+  unicode-bidi: plaintext;
+}
+.verdict h2, .verdict p, .signal-label, .signal-detail,
+.odds li, .app-role, .app-company { text-align: start; }
