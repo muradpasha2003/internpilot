@@ -505,7 +505,7 @@ export function pickPhrase(text, windowWords = 7) {
  * Ask the search proxy whether this exact wording appears elsewhere.
  * Returns { ok, domains, matches, error }.
  */
-export async function searchDuplicates(text, endpoint, excludeDomains = [], timeoutMs = 15000, verifyCap = 4) {
+export async function searchDuplicates(text, endpoint, excludeDomains = [], timeoutMs = 15000) {
   const out = { ok: false, domains: [], matches: [], unverified: 0, phrase: '', error: null };
   const phrase = pickPhrase(text);
   out.phrase = phrase;
@@ -513,10 +513,7 @@ export async function searchDuplicates(text, endpoint, excludeDomains = [], time
   if (!phrase) { out.error = 'no usable phrase in the text'; return out; }
   let results = [];
   try {
-    const r = await withTimeout(
-      fetch(endpoint + '?q=' + encodeURIComponent('"' + phrase + '"')),
-      timeoutMs,
-    );
+    const r = await withTimeout(fetch(endpoint + '?q=' + encodeURIComponent(phrase)), timeoutMs);
     if (!r.ok) { out.error = 'search answered ' + r.status; return out; }
     const j = await r.json();
     results = Array.isArray(j.results) ? j.results : [];
@@ -526,29 +523,25 @@ export async function searchDuplicates(text, endpoint, excludeDomains = [], time
     return out;
   }
 
-  // The search engine matches loosely, so a hit is only counted after the page
-  // is opened and the exact wording is found in it.
+  // The search engine matches loosely, so a page only counts when the result
+  // snippet itself carries most of the phrase, word for word.
+  const norm = (x) => (x || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const words = norm(phrase).split(' ').filter(Boolean);
+  const need = Math.max(5, Math.min(words.length, 6));
   const skip = new Set(excludeDomains.filter(Boolean));
   const seen = new Set();
-  const candidates = [];
   for (const item of results) {
     const host = registrableDomain(hostOf(item.url || ''));
     if (!host || skip.has(host) || seen.has(host)) continue;
-    seen.add(host);
-    candidates.push({ host, url: item.url });
-    if (candidates.length >= verifyCap) break;
-  }
-
-  const needle = phrase.toLowerCase().replace(/\s+/g, ' ');
-  const checks = await Promise.all(candidates.map(async (c) => {
-    const page = await readPostingPage(c.url, 12000);
-    const hay = (page.ok ? page.text : '').toLowerCase().replace(/\s+/g, ' ');
-    return { ...c, verified: hay.includes(needle), read: page.ok };
-  }));
-
-  for (const c of checks) {
-    if (c.verified) out.matches.push({ domain: c.host, url: c.url });
-    else out.unverified += 1;
+    const hay = ' ' + norm((item.snippet || '') + ' ' + (item.title || '')) + ' ';
+    let hit = false;
+    for (let i = 0; i + need <= words.length && !hit; i++) {
+      if (hay.includes(' ' + words.slice(i, i + need).join(' ') + ' ')) hit = true;
+    }
+    if (hit) {
+      seen.add(host);
+      out.matches.push({ domain: host, url: item.url || '', title: item.title || '' });
+    }
   }
   out.domains = out.matches.map((m) => m.domain);
   return out;
@@ -570,12 +563,8 @@ export function duplicateSignal(dup) {
     return {
       status: 'ok',
       detail: L(
-        dup.unverified
-          ? `The exact wording was not found on any other site. ${dup.unverified} page(s) the search returned could not be opened to check.`
-          : 'The exact wording was not found on any other site.',
-        dup.unverified
-          ? `الصياغة دي مش موجودة على أي موقع تاني. ${dup.unverified} صفحة من نتائج البحث ما قدرناش نفتحها للتأكد.`
-          : 'الصياغة دي مش موجودة على أي موقع تاني.',
+        'We searched for this exact wording and found no other page carrying it. Only the first page of search results is looked at, so this is evidence, not proof.',
+        'بحثنا عن الصياغة دي بالظبط وملقيناش صفحة تانية شايلاها. بنبص على أول صفحة نتائج بس، فالده دليل مش برهان.',
       ),
     };
   }
