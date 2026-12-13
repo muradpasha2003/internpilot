@@ -7,4 +7,4 @@
  * empty, the duplicate-text check does not run and the app says "not checked"
  * rather than guessing. The contract is in docs/duplicate-check.md.
  */
-export const SEARCH_ENDPOINT = '';
+export const SEARCH_ENDPOINT = 'https://internpilot-search.murad-pasha-2003.workers.dev/';
