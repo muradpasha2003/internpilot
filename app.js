@@ -2,8 +2,8 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js';
-import { SEARCH_ENDPOINT } from './config.js?v=1797199762';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797199863';
+import { SEARCH_ENDPOINT } from './config.js?v=1797199863';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
