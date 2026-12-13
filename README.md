@@ -12,7 +12,7 @@ Check an internship posting before you send your CV. Built for Egyptian students
    - the employer: website live, name mentioned, or no employer named at all
    - the posting age: JSON-LD `datePosted`, a "posted N days ago" line, or the earliest Wayback snapshot
    - wording: fees or deposits, chat-app-only application, urgency plus other flags, pay claims
-   - the same text posted elsewhere: a distinctive phrase is searched through a small Cloudflare Worker that holds the search key server-side (`https://internpilot-search.murad-pasha-2003.workers.dev/`), and the app lists the other domains when it finds the same wording
+   - the same text posted elsewhere: on demand, a seven-word window of the posting is searched through a small Cloudflare Worker that holds the search key server-side, and a page only counts when its snippet carries the wording word for word. See `docs/duplicate-check.md`
 2. **Tracker.** Every application with its deadline and status, stored in the browser (`localStorage`), with JSON export and import.
 3. **Odds.** One honest read on your chances, from the requirements in the posting against the profile you enter (year, major, skills, experience).
 
@@ -24,7 +24,7 @@ Check an internship posting before you send your CV. Built for Egyptian students
 ## Known limits
 
 - Wuzzuf, LinkedIn, Bayt and similar boards block automated readers, so a link to those gives domain-level checks only. Pasting the text unlocks the email and wording checks. The app says this rather than pretending it read the page.
-- Cross-site duplicate detection only finds wording that is indexed by Google, and only the first page of results. If the search proxy is down, the signal says "not checked" with the reason.
+- Cross-site duplicate detection only sees the first page of Google results and only the snippets, because most boards block automated readers. If the search proxy is down, the signal says "not checked" with the reason.
 - `.eg` domains have no public RDAP, so their registration age cannot be read.
 - When a direct fetch is blocked by CORS, the page is read through a public text reader (`r.jina.ai`), which means the URL you check is sent to that reader.
 
