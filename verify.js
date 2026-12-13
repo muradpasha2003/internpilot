@@ -794,7 +794,7 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
   else verdict = 'low';
 
   const posting = {
-    title: (ld && ld.title) || guessTitle(analysisText) || '',
+    title: (ld && ld.title) || guessTitle(analysisText) || titleFromUrl(cleanUrl) || '',
     company: companyClean,
     url: cleanUrl || '',
     host: postingDomain,
@@ -822,6 +822,20 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
     odds,
     read: { page: page.ok, source: page.source, error: page.error },
   };
+}
+
+export function titleFromUrl(url) {
+  try {
+    const parts = new URL(url).pathname.split('/').filter(Boolean);
+    const last = parts[parts.length - 1] || '';
+    const tokens = last.split('-').filter(Boolean);
+    if (!tokens.length) return '';
+    if (/[0-9]/.test(tokens[0]) || tokens[0].length > 12) tokens.shift();
+    const places = ['cairo', 'egypt', 'giza', 'alexandria', 'alex', 'remote', 'onsite', 'hybrid', 'new', 'nasr', 'city', 'maadi', 'dokki', 'zamalek', 'smouha', 'mansoura', 'tanta', 'aswan', 'luxor', 'hurghada', 'sharm', 'el', 'sheikh', 'zayed', 'october', 'giza', 'qalubia', 'sharqia', 'menoufia', 'suez', 'ismailia', 'port', 'said', 'damietta', 'fayoum', 'beni', 'suef', 'minya', 'asyut', 'sohag', 'qena', 'red', 'sea'];
+    while (tokens.length && places.includes(tokens[tokens.length - 1].toLowerCase())) tokens.pop();
+    if (!tokens.length) return '';
+    return tokens.map((w) => (w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+  } catch { return ''; }
 }
 
 function guessTitle(text) {

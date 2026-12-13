@@ -57,6 +57,9 @@ const STR = {
     footNote: 'Built for Egyptian students. No login.',
     chipOk: 'Checked', chipWarn: 'Careful', chipBad: 'Red flag', chipInfo: 'Note', chipUnknown: 'Not checked',
     importBad: 'That file could not be read as an InternPilot export.',
+    pasteTitle: 'Paste the text of the posting',
+    pasteBody: 'We could not read the posting page itself, so only the domain checks ran. Copy the posting text and paste it above: the contact email, the fee wording and the age checks need the text.',
+    pasteBtn: 'Paste the text',
     exampleText: `Summer Internship Opportunity — Cairo
 We are hiring interns now for a big company. No experience needed.
 Salary up to 15000 EGP per month.
@@ -111,6 +114,9 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     footNote: 'معمول لطلبة مصر. من غير تسجيل.',
     chipOk: 'اتفحص', chipWarn: 'خد بالك', chipBad: 'علامة خطر', chipInfo: 'ملاحظة', chipUnknown: 'مااتفحصش',
     importBad: 'الملف ده مش تصدير من InternPilot.',
+    pasteTitle: 'الصق نص الإعلان',
+    pasteBody: 'ما قدرناش نقرأ صفحة الإعلان نفسها، فاتعملت فحوصات الدومين بس. انسخ نص الإعلان والصقه فوق: فحص الإيميل والرسوم والعمر محتاج النص.',
+    pasteBtn: 'الصق النص',
     exampleText: `فرصة تدريب صيفي — القاهرة
 بنوظف متدربين حالًا لشركة كبيرة. مش مطلوب خبرة.
 المرتب لحد ١٥٠٠٠ جنيه في الشهر.
@@ -279,6 +285,22 @@ function renderResult(r, keepScroll) {
     v.appendChild(el('div', 'counts', line));
   }
   box.appendChild(v);
+
+  /* the page could not be read: ask for the text */
+  if (!r.read.page && (r.posting.url || r.posting.host)) {
+    const prompt = el('div', 'card prompt');
+    prompt.appendChild(el('h2', 'card-title', t('pasteTitle')));
+    prompt.appendChild(el('p', 'signal-detail', t('pasteBody')));
+    const b = el('button', 'ghost small', t('pasteBtn'));
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      const ta = document.getElementById('input');
+      ta.focus();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    prompt.appendChild(b);
+    box.appendChild(prompt);
+  }
 
   /* odds */
   if (r.odds) {
