@@ -2,8 +2,8 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797200065';
-import { SEARCH_ENDPOINT } from './config.js?v=1797200065';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797200372';
+import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797200372';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -55,7 +55,7 @@ const STR = {
     pMajor: 'Major', pExp: 'Experience', expNone: 'None yet', exp3: '~3 months', exp6: '~6 months', exp12: '~1 year', exp24: '~2 years', exp36: '3+ years',
     pEnglish: 'English', engBasic: 'Basic', engGood: 'Good', engFluent: 'Fluent',
     pSkills: 'Skills (comma separated)', saveProfile: 'Save', savedMsg: 'Saved',
-    privacyNote: 'No account, no server of ours: checks run from your browser to public registries (RDAP, DNS, the Wayback Machine) and, when a page cannot be read directly, to a public text reader.',
+    privacyNote: 'No account, and no posting text is stored: checks run from your browser to public registries (RDAP, DNS, the Wayback Machine) and, when a page cannot be read directly, to a public text reader. We count page loads, checks run and how many browsers come back on another day, using a random number kept in this browser; no IP address, no device details and nothing about the posting is recorded.',
     footNote: 'Built for Egyptian students. No login.',
     chipOk: 'Checked', chipWarn: 'Careful', chipBad: 'Red flag', chipInfo: 'Note', chipUnknown: 'Not checked',
     importBad: 'That file could not be read as an InternPilot export.',
@@ -115,7 +115,7 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     pMajor: 'التخصص', pExp: 'الخبرة', expNone: 'مفيش', exp3: '~٣ شهور', exp6: '~٦ شهور', exp12: '~سنة', exp24: '~سنتين', exp36: '٣ سنين أو أكتر',
     pEnglish: 'الإنجليزي', engBasic: 'مبتدئ', engGood: 'كويس', engFluent: 'بطلاقة',
     pSkills: 'المهارات (بينهم فاصلة)', saveProfile: 'احفظ', savedMsg: 'اتحفظ',
-    privacyNote: 'مفيش حساب ولا سيرفر بتاعنا: الفحص بيتم من متصفحك لسجلات عامة (RDAP و DNS وأرشيف الويب)، ولو الصفحة مش بتتقرأ مباشرة بنستخدم قارئ نصوص عام.',
+    privacyNote: 'مفيش حساب، ونص الإعلان مش بيتخزن: الفحص بيتم من متصفحك لسجلات عامة (RDAP و DNS وأرشيف الويب)، ولو الصفحة مش بتتقرأ مباشرة بنستخدم قارئ نصوص عام. بنعدّ عدد فتحات الصفحة وعدد الفحوصات وعدد المتصفحات اللي بترجع في يوم تاني، برقم عشوائي محفوظ في المتصفح ده؛ مفيش IP ولا بيانات جهاز ولا أي حاجة عن الإعلان بتتسجل.',
     footNote: 'معمول لطلبة مصر. من غير تسجيل.',
     chipOk: 'اتفحص', chipWarn: 'خد بالك', chipBad: 'علامة خطر', chipInfo: 'ملاحظة', chipUnknown: 'مااتفحصش',
     importBad: 'الملف ده مش تصدير من InternPilot.',
@@ -155,7 +155,30 @@ function applyLang() {
 /* storage                                                             */
 /* ------------------------------------------------------------------ */
 
-const KEY = { apps: 'ip.v1.apps', profile: 'ip.v1.profile', lang: 'ip.v1.lang' };
+const KEY = { apps: 'ip.v1.apps', profile: 'ip.v1.profile', lang: 'ip.v1.lang', vid: 'ip.v1.vid' };
+
+/** A random id this browser makes for itself, so returning browsers can be
+ *  counted without knowing anything about the person. */
+function visitorId() {
+  let id = load(KEY.vid, null);
+  if (typeof id !== 'string' || !/^[a-z0-9]{8,32}$/.test(id)) {
+    id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    save(KEY.vid, id);
+  }
+  return id;
+}
+
+function count(kind) {
+  if (!STATS_ENDPOINT) return;
+  try {
+    fetch(STATS_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ t: kind, vid: visitorId() }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch { /* counting never blocks the app */ }
+}
 
 function load(key, fallback) {
   try {
@@ -224,6 +247,7 @@ async function runCheck() {
       searchEndpoint: SEARCH_ENDPOINT,
     });
     lastResult = result;
+    count('check');
     renderResult(result);
   } catch (err) {
     lastResult = null;
@@ -628,6 +652,7 @@ document.getElementById('langBtn').addEventListener('click', () => {
 });
 
 lang = load(KEY.lang, 'en') === 'ar' ? 'ar' : 'en';
+count('load');
 fillProfileForm();
 renderApps();
 applyLang();
