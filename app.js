@@ -2,8 +2,8 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds } from './verify.js';
-import { SEARCH_ENDPOINT } from './config.js?v=1797199527';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js';
+import { SEARCH_ENDPOINT } from './config.js?v=1797199762';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -59,6 +59,8 @@ const STR = {
     footNote: 'Built for Egyptian students. No login.',
     chipOk: 'Checked', chipWarn: 'Careful', chipBad: 'Red flag', chipInfo: 'Note', chipUnknown: 'Not checked',
     importBad: 'That file could not be read as an InternPilot export.',
+    searchBtn: 'Search the wording',
+    searching: 'Searching…',
     pasteTitle: 'Paste the text of the posting',
     pasteBody: 'We could not read the posting page itself, so only the domain checks ran. Copy the posting text and paste it above: the contact email, the fee wording and the age checks need the text.',
     pasteBtn: 'Paste the text',
@@ -117,6 +119,8 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     footNote: 'معمول لطلبة مصر. من غير تسجيل.',
     chipOk: 'اتفحص', chipWarn: 'خد بالك', chipBad: 'علامة خطر', chipInfo: 'ملاحظة', chipUnknown: 'مااتفحصش',
     importBad: 'الملف ده مش تصدير من InternPilot.',
+    searchBtn: 'ابحث عن الصياغة',
+    searching: 'بندور…',
     pasteTitle: 'الصق نص الإعلان',
     pasteBody: 'ما قدرناش نقرأ صفحة الإعلان نفسها، فاتعملت فحوصات الدومين بس. انسخ نص الإعلان والصقه فوق: فحص الإيميل والرسوم والعمر محتاج النص.',
     pasteBtn: 'الصق النص',
@@ -347,6 +351,25 @@ function renderResult(r, keepScroll) {
     ul.appendChild(li);
   });
   card.appendChild(ul);
+
+  const dupSignal = r.signals.find((s) => s.id === 'duplicates');
+  if (r.canSearch && dupSignal && dupSignal.evidence && dupSignal.evidence.pending) {
+    const searchBtn = el('button', 'ghost small', t('searchBtn'));
+    searchBtn.type = 'button';
+    searchBtn.style.marginTop = '10px';
+    searchBtn.addEventListener('click', async () => {
+      searchBtn.disabled = true;
+      searchBtn.textContent = t('searching');
+      const dup = await searchDuplicates(r.searchText || '', SEARCH_ENDPOINT, [r.posting.host]);
+      const sig = duplicateSignal(dup);
+      dupSignal.status = sig.status;
+      dupSignal.detail = sig.detail;
+      dupSignal.evidence = { domains: dup.domains, unverified: dup.unverified };
+      renderResult(r, true);
+    });
+    card.appendChild(searchBtn);
+  }
+
   box.appendChild(card);
 
   /* actions */

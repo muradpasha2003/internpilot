@@ -480,18 +480,23 @@ export function computeOdds(posting, profile) {
 /* duplicate wording (needs a search proxy; see docs/duplicate-check.md) */
 /* ------------------------------------------------------------------ */
 
-export function pickPhrase(text, minWords = 8, maxWords = 14) {
-  const sentences = (text || '')
+export function pickPhrase(text, windowWords = 7) {
+  const cleaned = (text || '')
     .replace(/https?:\/\/\S+/g, ' ')
     .replace(/\S+@\S+/g, ' ')
     .replace(/\b\d{8,}\b/g, ' ')
-    .split(/[\n.!?؛]+/);
+    .replace(/\b(requirements?|job description|responsibilities|about us|about the role|description|skills?|qualifications?)\b\s*[:\-]/gi, ' ');
+  const bare = cleaned.replace(/[^\p{L}\p{N}\s]/gu, ' ');
+  const words = bare.split(/\s+/).filter((w) => /[A-Za-z\u0600-\u06FF]{2,}/.test(w));
+  if (words.length < 8) return '';
+  const size = Math.min(windowWords, words.length);
   let best = '';
-  for (const s of sentences) {
-    const words = s.trim().split(/\s+/).filter((w) => /[A-Za-z\u0600-\u06FF]{2,}/.test(w));
-    if (words.length >= minWords && words.length <= maxWords && words.join(' ').length > best.length) {
-      best = words.join(' ');
-    }
+  let bestScore = -1;
+  for (let i = 0; i + size <= words.length; i++) {
+    const win = words.slice(i, i + size);
+    const distinctive = win.filter((w) => w.replace(/[^A-Za-z\u0600-\u06FF]/g, '').length >= 6).length;
+    const score = distinctive * 2 - win.filter((w) => w.length <= 3).length;
+    if (score > bestScore) { bestScore = score; best = win.join(' '); }
   }
   return best.trim();
 }
@@ -500,11 +505,13 @@ export function pickPhrase(text, minWords = 8, maxWords = 14) {
  * Ask the search proxy whether this exact wording appears elsewhere.
  * Returns { ok, domains, matches, error }.
  */
-export async function searchDuplicates(text, endpoint, excludeDomains = [], timeoutMs = 15000) {
-  const out = { ok: false, domains: [], matches: [], error: null };
+export async function searchDuplicates(text, endpoint, excludeDomains = [], timeoutMs = 15000, verifyCap = 4) {
+  const out = { ok: false, domains: [], matches: [], unverified: 0, phrase: '', error: null };
   const phrase = pickPhrase(text);
+  out.phrase = phrase;
   if (!endpoint) { out.error = 'no search endpoint configured'; return out; }
   if (!phrase) { out.error = 'no usable phrase in the text'; return out; }
+  let results = [];
   try {
     const r = await withTimeout(
       fetch(endpoint + '?q=' + encodeURIComponent('"' + phrase + '"')),
@@ -512,24 +519,82 @@ export async function searchDuplicates(text, endpoint, excludeDomains = [], time
     );
     if (!r.ok) { out.error = 'search answered ' + r.status; return out; }
     const j = await r.json();
-    const results = Array.isArray(j.results) ? j.results : [];
-    const skip = new Set(excludeDomains.filter(Boolean));
-    const seen = new Set();
-    for (const item of results) {
-      const host = registrableDomain(hostOf(item.url || ''));
-      if (!host || skip.has(host)) continue;
-      if (BOARDS[host] && BOARDS[host].trust !== 'low') continue;
-      if (seen.has(host)) continue;
-      seen.add(host);
-      out.matches.push({ domain: host, title: item.title || '', url: item.url || '' });
-    }
-    out.domains = [...seen];
+    results = Array.isArray(j.results) ? j.results : [];
     out.ok = true;
-    return out;
   } catch (e) {
     out.error = e.message || 'search failed';
     return out;
   }
+
+  // The search engine matches loosely, so a hit is only counted after the page
+  // is opened and the exact wording is found in it.
+  const skip = new Set(excludeDomains.filter(Boolean));
+  const seen = new Set();
+  const candidates = [];
+  for (const item of results) {
+    const host = registrableDomain(hostOf(item.url || ''));
+    if (!host || skip.has(host) || seen.has(host)) continue;
+    seen.add(host);
+    candidates.push({ host, url: item.url });
+    if (candidates.length >= verifyCap) break;
+  }
+
+  const needle = phrase.toLowerCase().replace(/\s+/g, ' ');
+  const checks = await Promise.all(candidates.map(async (c) => {
+    const page = await readPostingPage(c.url, 12000);
+    const hay = (page.ok ? page.text : '').toLowerCase().replace(/\s+/g, ' ');
+    return { ...c, verified: hay.includes(needle), read: page.ok };
+  }));
+
+  for (const c of checks) {
+    if (c.verified) out.matches.push({ domain: c.host, url: c.url });
+    else out.unverified += 1;
+  }
+  out.domains = out.matches.map((m) => m.domain);
+  return out;
+}
+
+/**
+ * Turn a searchDuplicates result into a signal row, so the wording lives in
+ * one place and the UI only renders it.
+ */
+export function duplicateSignal(dup) {
+  if (!dup || !dup.ok) {
+    const why = (dup && dup.error) || 'no answer';
+    return {
+      status: 'unknown',
+      detail: L(`The wording search could not run (${why}), so this is unchecked.`, `بحث الصياغة ما اشتغلش (${why})، فالحاجة دي مااتفحصتش.`),
+    };
+  }
+  if (!dup.domains.length) {
+    return {
+      status: 'ok',
+      detail: L(
+        dup.unverified
+          ? `The exact wording was not found on any other site. ${dup.unverified} page(s) the search returned could not be opened to check.`
+          : 'The exact wording was not found on any other site.',
+        dup.unverified
+          ? `الصياغة دي مش موجودة على أي موقع تاني. ${dup.unverified} صفحة من نتائج البحث ما قدرناش نفتحها للتأكد.`
+          : 'الصياغة دي مش موجودة على أي موقع تاني.',
+      ),
+    };
+  }
+  if (dup.domains.length <= 3) {
+    return {
+      status: 'info',
+      detail: L(
+        `The same wording also appears on ${dup.domains.join(', ')}. Cross-posting is normal for real employers, so check whether it is the same company.`,
+        `نفس الصياغة موجودة كمان على ${dup.domains.join('، ')}. إعادة النشر عادية عند أصحاب العمل الحقيقيين، فشوف إذا كان نفس الشركة.`,
+      ),
+    };
+  }
+  return {
+    status: 'warn',
+    detail: L(
+      `The identical wording appears on ${dup.domains.length} other sites (${dup.domains.slice(0, 4).join(', ')}). One ad copied everywhere is a common harvesting pattern.`,
+      `نفس الصياغة موجودة على ${dup.domains.length} مواقع تانية (${dup.domains.slice(0, 4).join('، ')}). إعلان واحد منسوخ في كل حتة نمط شائع لجمع البيانات.`,
+    ),
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -833,36 +898,14 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
       null);
   }
 
-  /* --- same wording elsewhere --------------------------------------- */
-  if (searchEndpoint && analysisText.length > 200) {
-    const dup = await searchDuplicates(analysisText, searchEndpoint, [postingDomain]);
-    if (!dup.ok) {
-      add('duplicates', 'unknown',
-        L('Same text posted elsewhere', 'نفس النص في أماكن تانية'),
-        L(`The wording search could not run (${dup.error || 'no answer'}), so this is unchecked.`, `بحث الصياغة ما اشتغلش (${dup.error || 'مفيش رد'})، فالحاجة دي مااتفحصتش.`),
-        { error: dup.error });
-    } else if (!dup.domains.length) {
-      add('duplicates', 'ok',
-        L('Same text posted elsewhere', 'نفس النص في أماكن تانية'),
-        L('The exact wording was not found on any other site.', 'الصياغة دي مش موجودة على أي موقع تاني.'),
-        { domains: [] });
-    } else if (dup.domains.length <= 2) {
-      add('duplicates', 'info',
-        L('Same text posted elsewhere', 'نفس النص في أماكن تانية'),
-        L(`The same wording also appears on ${dup.domains.join(', ')}. Cross-posting is normal, but check whether it is the same employer.`, `نفس الصياغة موجودة كمان على ${dup.domains.join('، ')}. إعادة النشر عادية، بس شوف إذا كان نفس صاحب العمل.`),
-        { domains: dup.domains });
-    } else {
-      add('duplicates', 'warn',
-        L('Same text posted elsewhere', 'نفس النص في أماكن تانية'),
-        L(`The identical wording appears on ${dup.domains.length} other sites (${dup.domains.slice(0, 4).join(', ')}). One ad copied everywhere is a common harvesting pattern.`, `نفس الصياغة موجودة على ${dup.domains.length} مواقع تانية (${dup.domains.slice(0, 4).join('، ')}). إعلان واحد منسوخ في كل حتة نمط شائع لجمع البيانات.`),
-        { domains: dup.domains });
-    }
-  } else {
-    add('duplicates', 'unknown',
-      L('Same text posted elsewhere', 'نفس النص في أماكن تانية'),
-      L('Not checked: this version has no search index to match the text against other sites, and it says so instead of pretending.', 'مش بيتفحص: النسخة دي مفيهاش محرك بحث يطابق النص مع مواقع تانية، وبنقول كده بدل ما نخمّن.'),
-      null);
-  }
+  /* --- same wording elsewhere (on demand; see searchDuplicates) ------ */
+  const canSearch = Boolean(searchEndpoint) && analysisText.length > 200;
+  add('duplicates', 'unknown',
+    L('Same text posted elsewhere', 'نفس النص في أماكن تانية'),
+    canSearch
+      ? L('Not checked yet. Press "Search the wording" to look for the exact phrase on other sites.', 'مااتفحصش لسه. اضغط "ابحث عن الصياغة" عشان تدور على نفس الجملة في مواقع تانية.')
+      : L('Not checked: this version has no search index to match the text against other sites, and it says so instead of pretending.', 'مش بيتفحص: النسخة دي مفيهاش محرك بحث يطابق النص مع مواقع تانية، وبنقول كده بدل ما نخمّن.'),
+    { pending: canSearch });
 
   /* --- score -------------------------------------------------------- */
   const weights = { bad: 3, warn: 1.25, ok: -0.75, info: 0, unknown: 0 };
@@ -908,6 +951,8 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
     verdict,
     checked: { done: checkedCount, total: signals.length, unknown: unknownCount },
     odds,
+    searchText: analysisText,
+    canSearch,
     read: { page: page.ok, source: page.source, error: page.error },
   };
 }
