@@ -200,6 +200,7 @@ button, .as-button {
 /* odds */
 .odds { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; background: var(--card); margin: 0 0 14px; }
 .odds .tag { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); }
+.odds .odds-caveat { font-size: 12.5px; color: var(--bad); font-weight: 600; margin: 2px 0 -2px; }
 .odds .level { font-size: 17px; font-weight: 700; margin: 4px 0 8px; }
 .odds .level.good { color: var(--ok); }
 .odds .level.plausible { color: var(--accent); }

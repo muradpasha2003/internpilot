@@ -34,6 +34,7 @@ const STR = {
     oddsTitle: 'Your odds, honestly',
     oddsNeedProfile: 'Add your profile (30 seconds) and this becomes a real read instead of a guess.',
     goProfile: 'Fill in your profile',
+    oddsIfReal: 'If this posting were real:',
     oddsGood: 'Good fit', oddsPlausible: 'Plausible', oddsStretch: 'A stretch', oddsLongshot: 'Long shot', oddsUnknown: 'Not enough to say',
     saveToTracker: 'Save to tracker', savedToTracker: 'Saved to your tracker',
     checkedAt: 'Checked just now',
@@ -91,6 +92,7 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     oddsTitle: 'فرصك، بصراحة',
     oddsNeedProfile: 'اكتب بياناتك (٣٠ ثانية) والكلام يبقى قراءة حقيقية مش تخمين.',
     goProfile: 'اكتب بياناتك',
+    oddsIfReal: 'لو الإعلان ده حقيقي:',
     oddsGood: 'مناسب', oddsPlausible: 'معقول', oddsStretch: 'صعب شوية', oddsLongshot: 'فرصة ضعيفة', oddsUnknown: 'مش كفاية نحكم',
     saveToTracker: 'احفظ في المتابعة', savedToTracker: 'اتحفظ في المتابعة',
     checkedAt: 'اتفحص دلوقتي',
@@ -306,6 +308,7 @@ function renderResult(r, keepScroll) {
   if (r.odds) {
     const o = el('div', 'odds');
     o.appendChild(el('div', 'tag', t('oddsTitle')));
+    if (r.verdict === 'high') o.appendChild(el('div', 'odds-caveat', t('oddsIfReal')));
     const levelKey = { good: 'oddsGood', plausible: 'oddsPlausible', stretch: 'oddsStretch', longshot: 'oddsLongshot', unknown: 'oddsUnknown' }[r.odds.level] || 'oddsUnknown';
     o.appendChild(el('div', 'level ' + r.odds.level, t(levelKey)));
     if (r.odds.reasons.length) {
