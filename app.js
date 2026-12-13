@@ -1,0 +1,580 @@
+/**
+ * InternPilot — UI, storage, tracker.
+ * No framework, no build step. Everything is stored in this browser.
+ */
+import { checkPosting } from './verify.js';
+
+/* ------------------------------------------------------------------ */
+/* language                                                            */
+/* ------------------------------------------------------------------ */
+
+const STR = {
+  en: {
+    tabCheck: 'Check', tabTrack: 'Tracker', tabProfile: 'You',
+    checkH1: 'Is this posting real?',
+    checkSub: 'Paste the link, or the text of the posting. You get what we could check, what we could not, and one honest line about your odds.',
+    inputPlaceholder: 'https://wuzzuf.net/jobs/p/…  or paste the whole posting',
+    tryExample: 'Try an example', clear: 'Clear',
+    checkBtn: 'Check this posting',
+    progRead: 'Reading the posting…', progDomain: 'Checking the domain…',
+    progMail: 'Checking the contact email…', progArchive: 'Checking the archive…',
+    progScore: 'Putting it together…',
+    verdictHigh: 'This looks like a harvesting ad',
+    verdictUnclear: 'Treat this one with care',
+    verdictThin: 'We could only check part of this',
+    verdictLow: 'Nothing suspicious in what we checked',
+    verdictUnknown: 'Not enough to go on',
+    highBody: 'A strong signal below says this is not a real job posting. Do not send your CV, your ID, or money.',
+    unclearBody: 'Nothing proves it is fake, but at least one thing below does not add up. Verify the employer before you send anything.',
+    thinBody: 'Most of the checks could not run on this one, so silence here means "unknown", not "safe".',
+    lowBody: 'Every check that could run came back clean. That is not a guarantee, only what these checks can see.',
+    unknownBody: 'We could not read enough of this posting to say anything useful.',
+    counts: '{done} of {total} checks ran',
+    checksTitle: 'What we checked',
+    oddsTitle: 'Your odds, honestly',
+    oddsNeedProfile: 'Add your profile (30 seconds) and this becomes a real read instead of a guess.',
+    goProfile: 'Fill in your profile',
+    oddsGood: 'Good fit', oddsPlausible: 'Plausible', oddsStretch: 'A stretch', oddsLongshot: 'Long shot', oddsUnknown: 'Not enough to say',
+    saveToTracker: 'Save to tracker', savedToTracker: 'Saved to your tracker',
+    checkedAt: 'Checked just now',
+    tracker: 'Tracker',
+    trackH1: 'Your applications',
+    trackSub: 'Every application with its deadline, saved in this browser only. Export it whenever you want — nothing is locked in.',
+    addTitle: 'Add an application',
+    fRole: 'Role', fCompany: 'Company', fDeadline: 'Deadline', fStatus: 'Status', fLink: 'Link (optional)',
+    addBtn: 'Save it',
+    stSaved: 'Saved', stApplied: 'Applied', stInterview: 'Interview', stOffer: 'Offer', stRejected: 'Rejected', stGhosted: 'No answer',
+    export: 'Export (JSON)', import: 'Import',
+    emptyApps: 'No applications yet. Check a posting, then save it here.',
+    dueToday: 'Due today', dueTomorrow: 'Due tomorrow', dueIn: '{n} days left', overdue: 'Overdue by {n} days', noDeadline: 'No deadline',
+    bannerSoon: '{n} deadline(s) within 3 days.', bannerOver: '{n} passed its deadline.',
+    profileH1: 'About you', profileSub: 'This is what the odds line is based on. It never leaves your phone — it is stored in this browser only.',
+    pYear: 'Year', pYearPick: '—', y1: '1st year', y2: '2nd year', y3: '3rd year', y4: '4th year', yGrad: 'Graduated',
+    pMajor: 'Major', pExp: 'Experience', expNone: 'None yet', exp3: '~3 months', exp6: '~6 months', exp12: '~1 year', exp24: '~2 years', exp36: '3+ years',
+    pEnglish: 'English', engBasic: 'Basic', engGood: 'Good', engFluent: 'Fluent',
+    pSkills: 'Skills (comma separated)', saveProfile: 'Save', savedMsg: 'Saved',
+    privacyNote: 'No account, no server of ours: checks run from your browser to public registries (RDAP, DNS, the Wayback Machine) and, when a page cannot be read directly, to a public text reader.',
+    footNote: 'Built for Egyptian students. No login.',
+    chipOk: 'Checked', chipWarn: 'Careful', chipBad: 'Red flag', chipInfo: 'Note', chipUnknown: 'Not checked',
+    importBad: 'That file could not be read as an InternPilot export.',
+    exampleText: `Summer Internship Opportunity — Cairo
+We are hiring interns now for a big company. No experience needed.
+Salary up to 15000 EGP per month.
+To apply send your CV to hr.internships.egypt@gmail.com
+Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
+  },
+  ar: {
+    tabCheck: 'افحص', tabTrack: 'متابعة', tabProfile: 'بياناتك',
+    checkH1: 'الإعلان ده حقيقي؟',
+    checkSub: 'الصق اللينك أو نص الإعلان. هتعرف إيه اللي قدرنا نفحصه، وإيه اللي ما قدرناش، وسطر واحد صريح عن فرصك.',
+    inputPlaceholder: 'https://wuzzuf.net/jobs/p/… أو الصق الإعلان كله',
+    tryExample: 'جرّب مثال', clear: 'مسح',
+    checkBtn: 'افحص الإعلان',
+    progRead: 'بنقرأ الإعلان…', progDomain: 'بنفحص الدومين…',
+    progMail: 'بنفحص إيميل التواصل…', progArchive: 'بنفحص الأرشيف…',
+    progScore: 'بنجمع النتيجة…',
+    verdictHigh: 'ده شكله إعلان بيجمع سير ذاتية',
+    verdictUnclear: 'خد بالك من الإعلان ده',
+    verdictThin: 'قدرنا نفحص جزء بسيط بس',
+    verdictLow: 'مفيش حاجة مريبة في اللي فحصناه',
+    verdictUnknown: 'مش كفاية نحكم',
+    highBody: 'فيه علامة قوية تحت بتقول إن ده مش إعلان وظيفة حقيقي. ما تبعتش السيرة الذاتية ولا البطاقة ولا فلوس.',
+    unclearBody: 'مفيش دليل قاطع إنه وهمي، بس فيه حاجة تحت مش مظبوطة. اتأكد من الشركة قبل ما تبعت أي حاجة.',
+    thinBody: 'معظم الفحوصات ما اتنفذتش على الإعلان ده، فالسكوت هنا معناه "مش عارفين" مش "آمن".',
+    lowBody: 'كل فحص قدر يشتغل طلع نضيف. ده مش ضمان، ده بس اللي الفحوصات دي بتشوفه.',
+    unknownBody: 'ما قدرناش نقرأ من الإعلان حاجة تكفي.',
+    counts: '{done} من {total} فحص اتنفذ',
+    checksTitle: 'اللي فحصناه',
+    oddsTitle: 'فرصك، بصراحة',
+    oddsNeedProfile: 'اكتب بياناتك (٣٠ ثانية) والكلام يبقى قراءة حقيقية مش تخمين.',
+    goProfile: 'اكتب بياناتك',
+    oddsGood: 'مناسب', oddsPlausible: 'معقول', oddsStretch: 'صعب شوية', oddsLongshot: 'فرصة ضعيفة', oddsUnknown: 'مش كفاية نحكم',
+    saveToTracker: 'احفظ في المتابعة', savedToTracker: 'اتحفظ في المتابعة',
+    checkedAt: 'اتفحص دلوقتي',
+    tracker: 'المتابعة',
+    trackH1: 'تقديماتك',
+    trackSub: 'كل تقديم ومعاده، محفوظ في المتصفح ده بس. تقدر تصدّره وقت ما تحب — مفيش حاجة مقفولة عليك.',
+    addTitle: 'ضيف تقديم',
+    fRole: 'الوظيفة', fCompany: 'الشركة', fDeadline: 'آخر موعد', fStatus: 'الحالة', fLink: 'اللينك (اختياري)',
+    addBtn: 'احفظ',
+    stSaved: 'محفوظ', stApplied: 'قدمت', stInterview: 'انترفيو', stOffer: 'عرض', stRejected: 'مرفوض', stGhosted: 'مفيش رد',
+    export: 'تصدير (JSON)', import: 'استيراد',
+    emptyApps: 'مفيش تقديمات لسه. افحص إعلان واحفظه هنا.',
+    dueToday: 'آخره النهاردة', dueTomorrow: 'آخره بكرة', dueIn: 'فاضل {n} يوم', overdue: 'فات ميعاده بـ {n} يوم', noDeadline: 'مفيش موعد',
+    bannerSoon: '{n} موعد خلال ٣ أيام.', bannerOver: '{n} عدّى ميعاده.',
+    profileH1: 'عنك', profileSub: 'ده أساس سطر الفرص. البيانات دي ما بتسيبش تليفونك — محفوظة في المتصفح ده بس.',
+    pYear: 'السنة', pYearPick: '—', y1: 'أولى', y2: 'تانية', y3: 'تالتة', y4: 'رابعة', yGrad: 'متخرج',
+    pMajor: 'التخصص', pExp: 'الخبرة', expNone: 'مفيش', exp3: '~٣ شهور', exp6: '~٦ شهور', exp12: '~سنة', exp24: '~سنتين', exp36: '٣ سنين أو أكتر',
+    pEnglish: 'الإنجليزي', engBasic: 'مبتدئ', engGood: 'كويس', engFluent: 'بطلاقة',
+    pSkills: 'المهارات (بينهم فاصلة)', saveProfile: 'احفظ', savedMsg: 'اتحفظ',
+    privacyNote: 'مفيش حساب ولا سيرفر بتاعنا: الفحص بيتم من متصفحك لسجلات عامة (RDAP و DNS وأرشيف الويب)، ولو الصفحة مش بتتقرأ مباشرة بنستخدم قارئ نصوص عام.',
+    footNote: 'معمول لطلبة مصر. من غير تسجيل.',
+    chipOk: 'اتفحص', chipWarn: 'خد بالك', chipBad: 'علامة خطر', chipInfo: 'ملاحظة', chipUnknown: 'مااتفحصش',
+    importBad: 'الملف ده مش تصدير من InternPilot.',
+    exampleText: `فرصة تدريب صيفي — القاهرة
+بنوظف متدربين حالًا لشركة كبيرة. مش مطلوب خبرة.
+المرتب لحد ١٥٠٠٠ جنيه في الشهر.
+للتقديم ابعت السيرة الذاتية على hr.internships.egypt@gmail.com
+رسوم تسجيل ١٠٠ جنيه. أماكن محدودة، قدم حالًا على واتساب 01012345678`,
+  },
+};
+
+let lang = 'en';
+const t = (k) => (STR[lang] && STR[lang][k]) || STR.en[k] || k;
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.getElementById('langBtn').textContent = lang === 'ar' ? 'English' : 'العربية';
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const k = el.getAttribute('data-i18n');
+    if (STR[lang][k]) el.textContent = STR[lang][k];
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach((el) => {
+    const k = el.getAttribute('data-i18n-ph');
+    if (STR[lang][k]) el.placeholder = STR[lang][k];
+  });
+  renderApps();
+  if (lastResult) renderResult(lastResult, true);
+}
+
+/* ------------------------------------------------------------------ */
+/* storage                                                             */
+/* ------------------------------------------------------------------ */
+
+const KEY = { apps: 'ip.v1.apps', profile: 'ip.v1.profile', lang: 'ip.v1.lang' };
+
+function load(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch { return fallback; }
+}
+function save(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ }
+}
+
+let apps = load(KEY.apps, []);
+let profile = load(KEY.profile, null);
+let lastResult = null;
+
+/* ------------------------------------------------------------------ */
+/* views                                                               */
+/* ------------------------------------------------------------------ */
+
+function showView(name) {
+  document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== 'view-' + name; });
+  document.querySelectorAll('.tab').forEach((b) => {
+    const on = b.dataset.view === name;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  if (name === 'track') renderApps();
+}
+
+document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
+
+/* ------------------------------------------------------------------ */
+/* check flow                                                          */
+/* ------------------------------------------------------------------ */
+
+const PROGRESS = ['progRead', 'progDomain', 'progMail', 'progArchive', 'progScore'];
+
+function startProgress() {
+  const box = document.getElementById('progress');
+  const label = document.getElementById('progressText');
+  box.hidden = false;
+  let i = 0;
+  label.textContent = t(PROGRESS[0]);
+  const id = setInterval(() => {
+    i = Math.min(i + 1, PROGRESS.length - 1);
+    label.textContent = t(PROGRESS[i]);
+  }, 2600);
+  return () => { clearInterval(id); box.hidden = true; };
+}
+
+async function runCheck() {
+  const raw = document.getElementById('input').value.trim();
+  if (!raw) { document.getElementById('input').focus(); return; }
+
+  const btn = document.getElementById('checkBtn');
+  btn.disabled = true;
+  document.getElementById('result').hidden = true;
+  const stop = startProgress();
+
+  try {
+    const isUrl = /^https?:\/\/\S+$/i.test(raw);
+    const result = await checkPosting({
+      url: isUrl ? raw : '',
+      text: isUrl ? '' : raw,
+      profile,
+    });
+    lastResult = result;
+    renderResult(result);
+  } catch (err) {
+    lastResult = null;
+    const box = document.getElementById('result');
+    box.hidden = false;
+    box.innerHTML = '';
+    const card = el('div', 'verdict unknown');
+    card.appendChild(el('div', 'tag', t('verdictUnknown')));
+    card.appendChild(el('h2', '', t('verdictUnknown')));
+    card.appendChild(el('p', '', String(err && err.message ? err.message : err)));
+    box.appendChild(card);
+  } finally {
+    stop();
+    btn.disabled = false;
+  }
+}
+
+document.getElementById('checkBtn').addEventListener('click', runCheck);
+document.getElementById('exampleBtn').addEventListener('click', () => {
+  document.getElementById('input').value = t('exampleText');
+  document.getElementById('input').focus();
+});
+document.getElementById('clearBtn').addEventListener('click', () => {
+  document.getElementById('input').value = '';
+  document.getElementById('result').hidden = true;
+  lastResult = null;
+});
+
+/* ------------------------------------------------------------------ */
+/* result rendering                                                    */
+/* ------------------------------------------------------------------ */
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+const pick = (obj) => (obj && (obj[lang] || obj.en)) || '';
+
+function renderResult(r, keepScroll) {
+  const box = document.getElementById('result');
+  const y = window.scrollY;
+  box.innerHTML = '';
+  box.hidden = false;
+
+  /* verdict */
+  const verdictMap = {
+    high: ['verdictHigh', 'highBody', 'bad'],
+    unclear: ['verdictUnclear', 'unclearBody', 'warn'],
+    thin: ['verdictThin', 'thinBody', 'info'],
+    low: ['verdictLow', 'lowBody', 'ok'],
+    unknown: ['verdictUnknown', 'unknownBody', 'unknown'],
+  };
+  const [headKey, bodyKey] = verdictMap[r.verdict] || verdictMap.unknown;
+  const v = el('div', 'verdict ' + r.verdict);
+  v.appendChild(el('div', 'tag', t('checkedAt')));
+  v.appendChild(el('h2', '', t(headKey)));
+  v.appendChild(el('p', '', t(bodyKey)));
+  const counts = el('div', 'counts', t('counts').replace('{done}', r.checked.done).replace('{total}', r.checked.total));
+  v.appendChild(counts);
+
+  const p = r.posting;
+  if (p.title || p.company || p.host) {
+    const line = [p.title, p.company, p.host].filter(Boolean).join(' · ');
+    v.appendChild(el('div', 'counts', line));
+  }
+  box.appendChild(v);
+
+  /* odds */
+  if (r.odds) {
+    const o = el('div', 'odds');
+    o.appendChild(el('div', 'tag', t('oddsTitle')));
+    const levelKey = { good: 'oddsGood', plausible: 'oddsPlausible', stretch: 'oddsStretch', longshot: 'oddsLongshot', unknown: 'oddsUnknown' }[r.odds.level] || 'oddsUnknown';
+    o.appendChild(el('div', 'level ' + r.odds.level, t(levelKey)));
+    if (r.odds.reasons.length) {
+      const ul = el('ul');
+      r.odds.reasons.forEach((reason) => ul.appendChild(el('li', '', pick(reason))));
+      o.appendChild(ul);
+    }
+    box.appendChild(o);
+  } else {
+    const o = el('div', 'odds');
+    o.appendChild(el('div', 'tag', t('oddsTitle')));
+    o.appendChild(el('p', '', t('oddsNeedProfile')));
+    const b = el('button', 'ghost small', t('goProfile'));
+    b.type = 'button';
+    b.addEventListener('click', () => showView('profile'));
+    o.appendChild(b);
+    box.appendChild(o);
+  }
+
+  /* signals */
+  const card = el('div', 'card');
+  card.appendChild(el('h2', 'card-title', t('checksTitle')));
+  const ul = el('ul', 'signals');
+  const chipKey = { ok: 'chipOk', warn: 'chipWarn', bad: 'chipBad', info: 'chipInfo', unknown: 'chipUnknown' };
+  r.signals.forEach((s) => {
+    const li = el('li', 'signal');
+    const head = el('div', 'signal-head');
+    head.appendChild(el('span', 'chip ' + s.status, t(chipKey[s.status] || 'chipInfo')));
+    const body = el('div');
+    body.appendChild(el('div', 'signal-label', pick(s.label)));
+    body.appendChild(el('div', 'signal-detail', pick(s.detail)));
+    head.appendChild(body);
+    li.appendChild(head);
+    ul.appendChild(li);
+  });
+  card.appendChild(ul);
+  box.appendChild(card);
+
+  /* actions */
+  const actions = el('div', 'row between');
+  const saveBtn = el('button', 'primary', t('saveToTracker'));
+  saveBtn.type = 'button';
+  saveBtn.addEventListener('click', () => {
+    addApp({
+      role: r.posting.title || '',
+      company: r.posting.company || '',
+      link: r.posting.url || '',
+      deadline: r.posting.deadline || '',
+      status: 'saved',
+      note: 'risk:' + r.verdict,
+    });
+    saveBtn.textContent = t('savedToTracker');
+    saveBtn.disabled = true;
+    showView('track');
+  });
+  actions.appendChild(saveBtn);
+  box.appendChild(actions);
+
+  if (keepScroll) window.scrollTo(0, y);
+}
+
+/* ------------------------------------------------------------------ */
+/* tracker                                                             */
+/* ------------------------------------------------------------------ */
+
+const STATUSES = ['saved', 'applied', 'interview', 'offer', 'rejected', 'ghosted'];
+const statusLabel = (s) => t('st' + s.charAt(0).toUpperCase() + s.slice(1));
+
+function daysUntil(dateStr) {
+  if (!dateStr) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const d = new Date(dateStr + 'T00:00:00');
+  if (isNaN(d)) return null;
+  return Math.round((d - today) / 86400000);
+}
+
+function dueText(days) {
+  if (days === null) return { text: t('noDeadline'), cls: '' };
+  if (days < 0) return { text: t('overdue').replace('{n}', Math.abs(days)), cls: 'over' };
+  if (days === 0) return { text: t('dueToday'), cls: 'soon' };
+  if (days === 1) return { text: t('dueTomorrow'), cls: 'soon' };
+  return { text: t('dueIn').replace('{n}', days), cls: days <= 3 ? 'soon' : '' };
+}
+
+function addApp(data) {
+  apps.push({
+    id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    role: data.role || '',
+    company: data.company || '',
+    link: data.link || '',
+    deadline: data.deadline || '',
+    status: STATUSES.includes(data.status) ? data.status : 'saved',
+    note: data.note || '',
+    added: new Date().toISOString(),
+  });
+  save(KEY.apps, apps);
+  renderApps();
+}
+
+function renderApps() {
+  const list = document.getElementById('appList');
+  const count = document.getElementById('trackCount');
+  if (count) {
+    count.textContent = String(apps.length);
+    count.hidden = apps.length === 0;
+  }
+  if (!list) return;
+
+  list.innerHTML = '';
+  const sorted = [...apps].sort((a, b) => {
+    const da = a.deadline ? new Date(a.deadline).getTime() : Infinity;
+    const db = b.deadline ? new Date(b.deadline).getTime() : Infinity;
+    return da - db;
+  });
+
+  if (!sorted.length) {
+    list.appendChild(el('div', 'empty', t('emptyApps')));
+  }
+
+  sorted.forEach((app) => {
+    const days = daysUntil(app.deadline);
+    const due = dueText(days);
+    const card = el('div', 'app' + (due.cls === 'over' ? ' over' : due.cls === 'soon' ? ' soon' : ''));
+    const top = el('div', 'app-top');
+
+    const left = el('div');
+    left.appendChild(el('div', 'app-role', app.role || '—'));
+    if (app.company) left.appendChild(el('div', 'app-company', app.company));
+    top.appendChild(left);
+
+    const actions = el('div', 'app-actions');
+    const sel = el('select', 'status-select');
+    STATUSES.forEach((s) => {
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = statusLabel(s);
+      if (s === app.status) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener('change', () => {
+      app.status = sel.value;
+      save(KEY.apps, apps);
+      renderApps();
+    });
+    actions.appendChild(sel);
+
+    const del = el('button', 'icon-btn', '×');
+    del.type = 'button';
+    del.setAttribute('aria-label', 'Delete');
+    del.addEventListener('click', () => {
+      apps = apps.filter((x) => x.id !== app.id);
+      save(KEY.apps, apps);
+      renderApps();
+    });
+    actions.appendChild(del);
+    top.appendChild(actions);
+    card.appendChild(top);
+
+    const meta = el('div', 'app-meta');
+    const dueSpan = el('span', 'due ' + due.cls, due.text);
+    meta.appendChild(dueSpan);
+    if (app.deadline) meta.appendChild(el('span', '', app.deadline));
+    if (app.link) {
+      const a = document.createElement('a');
+      a.href = app.link;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.className = 'link';
+      a.textContent = 'link';
+      meta.appendChild(a);
+    }
+    card.appendChild(meta);
+    list.appendChild(card);
+  });
+
+  /* deadline banner */
+  const banner = document.getElementById('deadlineBanner');
+  if (!banner) return;
+  const open = apps.filter((a) => ['saved', 'applied', 'interview'].includes(a.status));
+  const soon = open.filter((a) => { const d = daysUntil(a.deadline); return d !== null && d >= 0 && d <= 3; });
+  const over = open.filter((a) => { const d = daysUntil(a.deadline); return d !== null && d < 0; });
+  if (soon.length || over.length) {
+    banner.hidden = false;
+    banner.innerHTML = '';
+    if (soon.length) banner.appendChild(el('div', '', t('bannerSoon').replace('{n}', soon.length)));
+    if (over.length) banner.appendChild(el('div', '', t('bannerOver').replace('{n}', over.length)));
+  } else {
+    banner.hidden = true;
+  }
+}
+
+document.getElementById('appForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const role = document.getElementById('fRole').value.trim();
+  if (!role) return;
+  addApp({
+    role,
+    company: document.getElementById('fCompany').value.trim(),
+    deadline: document.getElementById('fDeadline').value,
+    status: document.getElementById('fStatus').value,
+    link: document.getElementById('fLink').value.trim(),
+  });
+  e.target.reset();
+  document.getElementById('fRole').focus();
+});
+
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const payload = { app: 'internpilot', version: 1, exported: new Date().toISOString(), profile, applications: apps };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'internpilot-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+});
+
+document.getElementById('importInput').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(String(reader.result));
+      const incoming = Array.isArray(data) ? data : (data.applications || []);
+      if (!Array.isArray(incoming)) throw new Error('bad');
+      const ids = new Set(apps.map((a) => a.id));
+      incoming.forEach((a) => {
+        if (!a || !a.id || ids.has(a.id)) return;
+        apps.push(a);
+        ids.add(a.id);
+      });
+      if (data && data.profile && !profile) profile = data.profile;
+      save(KEY.apps, apps);
+      save(KEY.profile, profile);
+      renderApps();
+      fillProfileForm();
+    } catch {
+      alert(t('importBad'));
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+/* ------------------------------------------------------------------ */
+/* profile                                                             */
+/* ------------------------------------------------------------------ */
+
+function fillProfileForm() {
+  const p = profile || {};
+  document.getElementById('pYear').value = p.year || '';
+  document.getElementById('pMajor').value = p.major || '';
+  document.getElementById('pExp').value = String(p.experienceMonths || 0);
+  document.getElementById('pEnglish').value = p.english || 'good';
+  document.getElementById('pSkills').value = (p.skills || []).join(', ');
+}
+
+document.getElementById('profileForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  profile = {
+    year: document.getElementById('pYear').value,
+    major: document.getElementById('pMajor').value.trim(),
+    experienceMonths: Number(document.getElementById('pExp').value) || 0,
+    english: document.getElementById('pEnglish').value,
+    skills: document.getElementById('pSkills').value
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  };
+  save(KEY.profile, profile);
+  const saved = document.getElementById('profileSaved');
+  saved.hidden = false;
+  setTimeout(() => { saved.hidden = true; }, 1800);
+  if (lastResult) renderResult({ ...lastResult, odds: null });
+});
+
+/* ------------------------------------------------------------------ */
+/* boot                                                                */
+/* ------------------------------------------------------------------ */
+
+document.getElementById('langBtn').addEventListener('click', () => {
+  lang = lang === 'ar' ? 'en' : 'ar';
+  save(KEY.lang, lang);
+  applyLang();
+});
+
+lang = load(KEY.lang, 'en') === 'ar' ? 'ar' : 'en';
+fillProfileForm();
+renderApps();
+applyLang();

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>InternPilot — is this internship posting real?</title>
+<meta name="description" content="Check an internship posting before you send your CV. Domain checks, contact-email checks, deadline tracking. No account, works on your phone." />
+<meta name="theme-color" content="#0f766e" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧭</text></svg>" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">🧭</span>
+    <span class="name">InternPilot</span>
+  </div>
+  <button id="langBtn" class="ghost" type="button" aria-label="Switch language">العربية</button>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-view="check" role="tab" aria-selected="true" data-i18n="tabCheck">Check</button>
+  <button class="tab" data-view="track" role="tab" aria-selected="false">
+    <span data-i18n="tabTrack">Tracker</span>
+    <span id="trackCount" class="pill" hidden>0</span>
+  </button>
+  <button class="tab" data-view="profile" role="tab" aria-selected="false" data-i18n="tabProfile">You</button>
+</nav>
+
+<main>
+
+  <!-- ------------------------------------------------ CHECK -->
+  <section id="view-check" class="view">
+    <h1 data-i18n="checkH1">Is this posting real?</h1>
+    <p class="lede" data-i18n="checkSub">Paste the link, or the text of the posting. You get what we could check, what we could not, and one honest line about your odds.</p>
+
+    <div class="field">
+      <textarea id="input" rows="5" spellcheck="false" data-i18n-ph="inputPlaceholder" placeholder="https://wuzzuf.net/jobs/p/…  or paste the whole posting"></textarea>
+      <div class="field-foot">
+        <button id="exampleBtn" class="link" type="button" data-i18n="tryExample">Try an example</button>
+        <button id="clearBtn" class="link muted" type="button" data-i18n="clear">Clear</button>
+      </div>
+    </div>
+
+    <button id="checkBtn" class="primary block" type="button" data-i18n="checkBtn">Check this posting</button>
+
+    <div id="progress" class="progress" hidden>
+      <div class="spinner" aria-hidden="true"></div>
+      <span id="progressText">Reading the posting…</span>
+    </div>
+
+    <div id="result" hidden></div>
+  </section>
+
+  <!-- ------------------------------------------------ TRACKER -->
+  <section id="view-track" class="view" hidden>
+    <h1 data-i18n="trackH1">Your applications</h1>
+    <p class="lede" data-i18n="trackSub">Every application with its deadline, saved in this browser only. Export it whenever you want — nothing is locked in.</p>
+
+    <div id="deadlineBanner" class="banner" hidden></div>
+
+    <div class="card">
+      <h2 class="card-title" data-i18n="addTitle">Add an application</h2>
+      <form id="appForm" autocomplete="off">
+        <div class="grid2">
+          <label class="field">
+            <span data-i18n="fRole">Role</span>
+            <input id="fRole" type="text" placeholder="Data Analyst Intern" required />
+          </label>
+          <label class="field">
+            <span data-i18n="fCompany">Company</span>
+            <input id="fCompany" type="text" placeholder="Acme" />
+          </label>
+          <label class="field">
+            <span data-i18n="fDeadline">Deadline</span>
+            <input id="fDeadline" type="date" />
+          </label>
+          <label class="field">
+            <span data-i18n="fStatus">Status</span>
+            <select id="fStatus">
+              <option value="saved" data-i18n="stSaved">Saved</option>
+              <option value="applied" data-i18n="stApplied">Applied</option>
+              <option value="interview" data-i18n="stInterview">Interview</option>
+              <option value="offer" data-i18n="stOffer">Offer</option>
+              <option value="rejected" data-i18n="stRejected">Rejected</option>
+              <option value="ghosted" data-i18n="stGhosted">No answer</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span data-i18n="fLink">Link (optional)</span>
+          <input id="fLink" type="url" placeholder="https://…" />
+        </label>
+        <button class="primary" type="submit" data-i18n="addBtn">Save it</button>
+      </form>
+    </div>
+
+    <div id="appList" class="list"></div>
+
+    <div class="row between mt">
+      <button id="exportBtn" class="ghost" type="button" data-i18n="export">Export (JSON)</button>
+      <label class="ghost as-button">
+        <span data-i18n="import">Import</span>
+        <input id="importInput" type="file" accept="application/json" hidden />
+      </label>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------ PROFILE -->
+  <section id="view-profile" class="view" hidden>
+    <h1 data-i18n="profileH1">About you</h1>
+    <p class="lede" data-i18n="profileSub">This is what the odds line is based on. It never leaves your phone — it is stored in this browser only.</p>
+
+    <form id="profileForm" class="card" autocomplete="off">
+      <div class="grid2">
+        <label class="field">
+          <span data-i18n="pYear">Year</span>
+          <select id="pYear">
+            <option value="" data-i18n="pYearPick">—</option>
+            <option value="1" data-i18n="y1">1st year</option>
+            <option value="2" data-i18n="y2">2nd year</option>
+            <option value="3" data-i18n="y3">3rd year</option>
+            <option value="4" data-i18n="y4">4th year</option>
+            <option value="grad" data-i18n="yGrad">Graduated</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="pMajor">Major</span>
+          <input id="pMajor" type="text" placeholder="Data Science" />
+        </label>
+        <label class="field">
+          <span data-i18n="pExp">Experience</span>
+          <select id="pExp">
+            <option value="0" data-i18n="expNone">None yet</option>
+            <option value="3" data-i18n="exp3">~3 months</option>
+            <option value="6" data-i18n="exp6">~6 months</option>
+            <option value="12" data-i18n="exp12">~1 year</option>
+            <option value="24" data-i18n="exp24">~2 years</option>
+            <option value="36" data-i18n="exp36">3+ years</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="pEnglish">English</span>
+          <select id="pEnglish">
+            <option value="basic" data-i18n="engBasic">Basic</option>
+            <option value="good" data-i18n="engGood">Good</option>
+            <option value="fluent" data-i18n="engFluent">Fluent</option>
+          </select>
+        </label>
+      </div>
+      <label class="field">
+        <span data-i18n="pSkills">Skills (comma separated)</span>
+        <input id="pSkills" type="text" placeholder="Python, SQL, Excel, Figma" />
+      </label>
+      <button class="primary" type="submit" data-i18n="saveProfile">Save</button>
+      <span id="profileSaved" class="saved" hidden data-i18n="savedMsg">Saved</span>
+    </form>
+
+    <p class="fineprint" data-i18n="privacyNote">No account, no server of ours: checks run from your browser to public registries (RDAP, DNS, the Wayback Machine) and, when a page cannot be read directly, to a public text reader.</p>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <span>InternPilot v1</span>
+  <span class="dot">·</span>
+  <span data-i18n="footNote">Built for Egyptian students. No login.</span>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
