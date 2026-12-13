@@ -790,7 +790,7 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
   if (checkedCount <= 1) verdict = 'unknown';
   else if (risk >= 4.5) verdict = 'high';
   else if (risk >= 1.5) verdict = 'unclear';
-  else if (unknownCount >= 4 || checkedCount < 5) verdict = 'thin';
+  else if (unknownCount >= 4 || checkedCount < 4) verdict = 'thin';
   else verdict = 'low';
 
   const posting = {
