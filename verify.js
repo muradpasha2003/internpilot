@@ -844,9 +844,10 @@ function guessTitle(text) {
 }
 
 function guessCompany(text, emails) {
-  const m = (text || '').match(/(?:company|الشركة|employer)\s*[:\-]\s*([A-Za-z0-9\u0600-\u06FF][^\n,.]{2,60})/i);
+  const cleaned = (text || '').replace(/confidential\s+(company|employer)/gi, ' ');
+  const m = cleaned.match(/(?:company|الشركة|employer)\s*[:\-]\s*([A-Za-z0-9\u0600-\u06FF][^\n,.]{2,60})/i);
   if (m) return m[1].trim();
-  const at = (text || '').match(/\bat\s+([A-Z][A-Za-z0-9&.\- ]{2,40}?)(?:\s*[-–|,(]|$)/);
+  const at = cleaned.match(/\bat\s+([A-Z][A-Za-z0-9&.\- ]{2,40}?)(?:\s*[-–|,(]|$)/);
   if (at) return at[1].trim();
   if (emails.length && !isFreeMail(emails[0].split('@')[1])) {
     return registrableDomain(emails[0].split('@')[1]).split('.')[0];
