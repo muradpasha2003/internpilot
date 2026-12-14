@@ -2,9 +2,9 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797248488';
-import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797248488';
-import { EXAMPLE } from './example.js?v=1797248488';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797269939';
+import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797269939';
+import { EXAMPLE } from './example.js?v=1797269939';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -183,8 +183,11 @@ function visitorId() {
   return id;
 }
 
+/** ?notrack on the URL keeps our own testing out of the counters. */
+const NOTRACK = /[?&]notrack\b/.test(location.search);
+
 function count(kind) {
-  if (!STATS_ENDPOINT) return;
+  if (!STATS_ENDPOINT || NOTRACK) return;
   try {
     fetch(STATS_ENDPOINT, {
       method: 'POST',
