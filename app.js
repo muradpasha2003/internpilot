@@ -2,7 +2,7 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797313000';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797314000';
 import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797269939';
 import { EXAMPLE } from './example.js?v=1797310000';
 
@@ -284,6 +284,13 @@ async function runCheck() {
     if (ex) ex.hidden = true;
     count('check');
     renderResult(result);
+    // On a phone the result lands below the fold, so bring it up: the student
+    // just pressed the button and should see the verdict. scroll-margin-top on
+    // #result keeps the headline clear of the sticky tab bar.
+    const resBox = document.getElementById('result');
+    if (resBox.getBoundingClientRect().top > window.innerHeight - 120) {
+      resBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   } catch (err) {
     lastResult = null;
     const box = document.getElementById('result');
