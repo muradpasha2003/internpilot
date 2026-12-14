@@ -2,9 +2,9 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797214091';
-import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797214091';
-import { EXAMPLE } from './example.js?v=1797214091';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797214187';
+import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797214187';
+import { EXAMPLE } from './example.js?v=1797214187';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -309,7 +309,9 @@ function renderExample() {
 
   const top = el('div', 'example-top');
   top.appendChild(el('span', 'example-chip', t('exampleChip')));
-  top.appendChild(el('span', 'example-note', t('exampleNote').replace('{date}', EXAMPLE.checkedAt)));
+  const d = new Date(EXAMPLE.checkedAt + 'T00:00:00');
+  const niceDate = isNaN(d) ? EXAMPLE.checkedAt : d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  top.appendChild(el('span', 'example-note', t('exampleNote').replace('{date}', niceDate)));
   box.appendChild(top);
 
   const verdictKey = { high: 'verdictHigh', unclear: 'verdictUnclear', thin: 'verdictThin', low: 'verdictLow', unknown: 'verdictUnknown' }[r.verdict];
@@ -317,7 +319,7 @@ function renderExample() {
   box.appendChild(el('h2', 'example-verdict', t(verdictKey)));
   box.appendChild(el('p', 'example-body', t(bodyKey)));
 
-  const shown = r.signals.filter((s) => s.status === 'bad' || s.status === 'warn').slice(0, 3);
+  const shown = r.signals.filter((s) => s.status === 'bad').slice(0, 2);
   const unchecked = r.signals.filter((s) => s.status === 'unknown').slice(0, 1);
   const rows = shown.concat(unchecked);
   const ul = el('ul', 'example-signals');
@@ -325,8 +327,10 @@ function renderExample() {
   rows.forEach((s) => {
     const li = el('li');
     li.appendChild(el('span', 'chip ' + s.status, t(chipKey[s.status])));
-    li.appendChild(el('span', 'example-signal-label', pick(s.label) + ': '));
-    li.appendChild(el('span', 'example-signal-detail', pick(s.detail)));
+    const body = el('div', 'example-signal-body');
+    body.appendChild(el('span', 'example-signal-label', pick(s.label) + ': '));
+    body.appendChild(el('span', 'example-signal-detail', pick(s.detail)));
+    li.appendChild(body);
     ul.appendChild(li);
   });
   box.appendChild(ul);

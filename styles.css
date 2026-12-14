@@ -320,7 +320,8 @@ textarea, input[type="text"], input[type="url"] {
 .example-signals { list-style: none; margin: 0 0 8px; padding: 0; }
 .example-signals li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
 .example-signals li:first-child { border-top: none; }
-.example-signal-label { font-weight: 600; }
-.example-signal-detail { color: var(--ink-2); unicode-bidi: plaintext; }
+.example-signal-body { flex: 1; min-width: 0; }
+.example-signal-label { font-weight: 600; display: block; }
+.example-signal-detail { color: var(--ink-2); unicode-bidi: plaintext; display: block; }
 .example-more { font-size: 12.5px; color: var(--ink-3); margin: 0 0 8px; }
 .example-odds { font-size: 13.5px; color: var(--ink-2); margin: 0 0 12px; }
