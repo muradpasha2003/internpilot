@@ -2,9 +2,9 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797240222';
-import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797240222';
-import { EXAMPLE } from './example.js?v=1797240222';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797240299';
+import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797240299';
+import { EXAMPLE } from './example.js?v=1797240299';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -344,7 +344,7 @@ function renderExample() {
     line.appendChild(el('span', 'level ' + r.odds.level, t(levelKey)));
     if (r.odds.reasons && r.odds.reasons.length) {
       const reason = pick(r.odds.reasons[0]);
-      line.appendChild(document.createTextNode(' — ' + (reason.length > 90 ? reason.slice(0, 88) + '…' : reason)));
+      line.appendChild(document.createTextNode(' — ' + (reason.length > 62 ? reason.slice(0, 60) + '…' : reason)));
     }
     box.appendChild(line);
   }
