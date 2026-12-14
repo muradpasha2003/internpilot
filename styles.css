@@ -298,6 +298,20 @@ textarea, input[type="text"], input[type="url"] {
 .verdict h2, .verdict p, .signal-label, .signal-detail,
 .odds li, .app-role, .app-company { text-align: start; }
 
+/* Long unbroken tokens - an email address, a domain, a URL - must wrap
+   instead of pushing the box wider than the phone. At 320 wide an address
+   inside a check was clipped and the layout viewport grew past the device. */
+.signal-head > div { min-width: 0; }
+.verdict h2, .verdict p, .verdict .counts,
+.signal-label, .signal-detail,
+.odds .level, .odds li,
+.app-role, .app-company, .app-meta,
+.banner div, .empty, .paste-body, .card-title,
+.gap-list li, .example-signal-label, .example-signal-detail {
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
 /* example result shown before the input */
 .example {
   border: 1px solid var(--line);
@@ -333,3 +347,4 @@ textarea, input[type="text"], input[type="url"] {
 .primary.small { padding: 9px 14px; min-height: 38px; font-size: 14px; }
 .example-detail { margin-top: 10px; }
 .example-odds { font-size: 13.5px; color: var(--ink-2); margin: 0 0 12px; }
+
