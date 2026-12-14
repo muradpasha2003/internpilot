@@ -2,9 +2,9 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797240372';
-import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797240372';
-import { EXAMPLE } from './example.js?v=1797240372';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797240445';
+import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797240445';
+import { EXAMPLE } from './example.js?v=1797240445';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -61,8 +61,8 @@ const STR = {
     chipOk: 'Checked', chipWarn: 'Careful', chipBad: 'Red flag', chipInfo: 'Note', chipUnknown: 'Not checked',
     importBad: 'That file could not be read as an InternPilot export.',
     exampleChip: 'Example',
-    exampleNote: 'A real posting, checked on {date} with a sample profile. Not a live result.',
-    exampleCta: 'Check your own posting',
+    exampleNote: 'Real posting, checked {date}, sample profile — not live.',
+    exampleCta: 'Check yours',
     exampleFlags: 'Red flags:',
     exampleUnchecked: 'Could not check:',
     exampleSeeFull: 'see all 8 checks',
@@ -128,7 +128,7 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     chipOk: 'اتفحص', chipWarn: 'خد بالك', chipBad: 'علامة خطر', chipInfo: 'ملاحظة', chipUnknown: 'مااتفحصش',
     importBad: 'الملف ده مش تصدير من InternPilot.',
     exampleChip: 'مثال',
-    exampleNote: 'إعلان حقيقي، اتفحص في {date} ببيانات تجريبية. مش نتيجة لايف.',
+    exampleNote: 'إعلان حقيقي، اتفحص {date}، ببيانات تجريبية — مش لايف.',
     exampleCta: 'افحص إعلانك',
     exampleFlags: 'علامات خطر:',
     exampleUnchecked: 'ما اتنفذش:',
