@@ -2,7 +2,7 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797269939';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797286000';
 import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797269939';
 import { EXAMPLE } from './example.js?v=1797269939';
 
@@ -23,12 +23,17 @@ const STR = {
     progScore: 'Putting it together…',
     verdictHigh: 'This looks like a harvesting ad',
     verdictUnclear: 'Treat this one with care',
-    verdictThin: 'We could only check part of this',
+    verdictThin: 'We could not check enough of this posting to call it safe',
+    verdictUnreadable: 'We could not read enough of this posting to check it',
     verdictLow: 'Nothing suspicious in what we checked',
     verdictUnknown: 'Not enough to go on',
     highBody: 'A strong signal below says this is not a real job posting. Do not send your CV, your ID, or money.',
     unclearBody: 'Nothing proves it is fake, but at least one thing below does not add up. Verify the employer before you send anything.',
-    thinBody: 'Most of the checks could not run on this one, so silence here means "unknown", not "safe".',
+    thinBody: 'Some checks could not run on this one, so silence here means "unknown", not "safe". What did not run is listed below, with what you can check by hand.',
+    unreadableBody: 'This is an image, or there is too little text to work with: we found almost nothing to read, so nothing about the ad itself was checked. We cannot read a screenshot. Copy the text of the ad and paste it above, and the email, fee wording and age checks can run.',
+    unreadableBodyBlocked: 'We could not read this posting: the page would not open for us. That happens with a screenshot post, and with sites that block automated readers. We cannot read a picture. Copy the text of the ad and paste it above instead, and the email, fee wording and age checks can run.',
+    gapsTitle: 'What did not run, and what to do by hand',
+    unclearBodyFlag: 'A red flag fired below. Read it before you send anything; the other checks did not all run on this one.',
     lowBody: 'Every check that could run came back clean. That is not a guarantee, only what these checks can see.',
     unknownBody: 'We could not read enough of this posting to say anything useful.',
     counts: '{done} of {total} checks ran',
@@ -70,7 +75,7 @@ const STR = {
     searchBtn: 'Search the wording',
     searching: 'Searching…',
     pasteTitle: 'Paste the text of the posting',
-    pasteBody: 'We could not read the posting page itself, so only the domain checks ran. Copy the posting text and paste it above: the contact email, the fee wording and the age checks need the text.',
+    pasteBody: 'We could not read the posting page itself, so only the domain checks ran. If the ad is a screenshot, we cannot read pictures at all. Copy the text of the ad and paste it above: the contact email, the fee wording and the age checks need the text.',
     pasteBtn: 'Paste the text',
     exampleText: `Summer Internship Opportunity — Cairo
 We are hiring interns now for a big company. No experience needed.
@@ -90,12 +95,17 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     progScore: 'بنجمع النتيجة…',
     verdictHigh: 'ده شكله إعلان بيجمع سير ذاتية',
     verdictUnclear: 'خد بالك من الإعلان ده',
-    verdictThin: 'قدرنا نفحص جزء بسيط بس',
+    verdictThin: 'ما قدرناش نفحص من الإعلان ده كفاية عشان نقول إنه آمن',
+    verdictUnreadable: 'ما قدرناش نقرأ من الإعلان ده كفاية عشان نفحصه',
     verdictLow: 'مفيش حاجة مريبة في اللي فحصناه',
     verdictUnknown: 'مش كفاية نحكم',
     highBody: 'فيه علامة قوية تحت بتقول إن ده مش إعلان وظيفة حقيقي. ما تبعتش السيرة الذاتية ولا البطاقة ولا فلوس.',
     unclearBody: 'مفيش دليل قاطع إنه وهمي، بس فيه حاجة تحت مش مظبوطة. اتأكد من الشركة قبل ما تبعت أي حاجة.',
-    thinBody: 'معظم الفحوصات ما اتنفذتش على الإعلان ده، فالسكوت هنا معناه "مش عارفين" مش "آمن".',
+    thinBody: 'فيه فحوصات ما اتنفذتش على الإعلان ده، فالسكوت هنا معناه "مش عارفين" مش "آمن". اللي ما اتنفذش مكتوب تحت، ومعاه اللي تقدر تتأكد منه بنفسك.',
+    unreadableBody: 'ده صورة، أو النص قليل خالص: ملقيناش حاجة نقراها، فمفيش حاجة عن الإعلان نفسه اتفحصت. إحنا مش بنقرأ الصور. انسخ نص الإعلان والصقه فوق، وساعتها فحص الإيميل والرسوم والعمر يشتغل.',
+    unreadableBodyBlocked: 'ما قدرناش نقرأ الإعلان: الصفحة مش بتفتح لنا. ده بيحصل مع إعلان صورة، ومع مواقع بتمنع القراءة الآلية. إحنا مش بنقرأ الصور. انسخ نص الإعلان والصقه فوق بدالها، وساعتها فحص الإيميل والرسوم والعمر يشتغل.',
+    gapsTitle: 'اللي ما اتنفذش، واللي تعمله بنفسك',
+    unclearBodyFlag: 'فيه علامة خطر تحت. اقراها قبل ما تبعت أي حاجة؛ وباقي الفحوصات ما اتنفذتش كلها على الإعلان ده.',
     lowBody: 'كل فحص قدر يشتغل طلع نضيف. ده مش ضمان، ده بس اللي الفحوصات دي بتشوفه.',
     unknownBody: 'ما قدرناش نقرأ من الإعلان حاجة تكفي.',
     counts: '{done} من {total} فحص اتنفذ',
@@ -137,7 +147,7 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     searchBtn: 'ابحث عن الصياغة',
     searching: 'بندور…',
     pasteTitle: 'الصق نص الإعلان',
-    pasteBody: 'ما قدرناش نقرأ صفحة الإعلان نفسها، فاتعملت فحوصات الدومين بس. انسخ نص الإعلان والصقه فوق: فحص الإيميل والرسوم والعمر محتاج النص.',
+    pasteBody: 'ما قدرناش نقرأ صفحة الإعلان نفسها، فاتعملت فحوصات الدومين بس. لو الإعلان صورة، إحنا مش بنقرأ الصور خالص. انسخ نص الإعلان والصقه فوق: فحص الإيميل والرسوم والعمر محتاج النص.',
     pasteBtn: 'الصق النص',
     exampleText: `فرصة تدريب صيفي — القاهرة
 بنوظف متدربين حالًا لشركة كبيرة. مش مطلوب خبرة.
@@ -401,16 +411,36 @@ function renderResult(r, keepScroll) {
     high: ['verdictHigh', 'highBody', 'bad'],
     unclear: ['verdictUnclear', 'unclearBody', 'warn'],
     thin: ['verdictThin', 'thinBody', 'info'],
+    unreadable: ['verdictUnreadable', 'unreadableBody', 'unknown'],
     low: ['verdictLow', 'lowBody', 'ok'],
     unknown: ['verdictUnknown', 'unknownBody', 'unknown'],
   };
   const [headKey, bodyKey] = verdictMap[r.verdict] || verdictMap.unknown;
+  const firedBad = r.signals.some((s) => s.status === 'bad');
   const v = el('div', 'verdict ' + r.verdict);
   v.appendChild(el('div', 'tag', t('checkedAt')));
   v.appendChild(el('h2', '', t(headKey)));
-  v.appendChild(el('p', '', t(bodyKey)));
+  const unreadableKey = r.read && !r.read.page && r.read.error ? 'unreadableBodyBlocked' : 'unreadableBody';
+  const shownBody = r.verdict === 'unclear' && firedBad ? 'unclearBodyFlag'
+    : (r.verdict === 'unreadable' ? unreadableKey : bodyKey);
+  v.appendChild(el('p', '', t(shownBody)));
   const counts = el('div', 'counts', t('counts').replace('{done}', r.checked.done).replace('{total}', r.checked.total));
   v.appendChild(counts);
+
+  /* the checks that did not run, with what to do by hand */
+  if (r.gaps && r.gaps.length) {
+    const g = el('div', 'gaps');
+    g.appendChild(el('div', 'counts', t('gapsTitle')));
+    const gul = el('ul', 'gap-list');
+    r.gaps.forEach((gap) => {
+      const li = el('li');
+      li.appendChild(el('strong', '', pick(gap.label)));
+      li.appendChild(document.createTextNode(': ' + (gap.byHand ? pick(gap.byHand) : '')));
+      gul.appendChild(li);
+    });
+    g.appendChild(gul);
+    v.appendChild(g);
+  }
 
   const p = r.posting;
   if (p.title || p.company || p.host) {
