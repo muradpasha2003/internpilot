@@ -315,6 +315,14 @@ export async function readPostingPage(url, timeoutMs = 20000) {
   const out = { ok: false, text: '', html: '', title: '', ld: null, source: null, error: null };
   if (!url) { out.error = 'no url'; return out; }
 
+  // A single Telegram post is a JavaScript embed: its text lives in a script
+  // blob and never reaches the readable page, so reading it would mean judging
+  // the channel's chrome instead of the ad. Say we could not read it.
+  if (/^https?:\/\/t\.me\/[^/]+\/\d+/i.test(url)) {
+    out.error = 'a single Telegram post only loads its text in a browser';
+    return out;
+  }
+
   try {
     const r = await withTimeout(fetch(url, { mode: 'cors', redirect: 'follow' }), timeoutMs);
     if (r.ok) {
@@ -981,8 +989,17 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
       { ran: analysisText.length > 0 });
   }
 
-  const onlyMessaging = (a.whatsapp || a.telegram || a.dmOnly) && !emails.length && !a.applyLinks.length;
-  if (onlyMessaging) {
+  // On a chat platform the platform's own name is page chrome, not the ad's
+  // call to action, so chat wording there proves nothing about how to apply.
+  const chatPlatform = /^(t\.me|telegram\.me|wa\.me|whatsapp\.com|chat\.whatsapp\.com|m\.me)$/i.test(postingDomain);
+  const onlyMessaging = !chatPlatform && (a.whatsapp || a.telegram || a.dmOnly) && !emails.length && !a.applyLinks.length;
+  if (chatPlatform) {
+    add('contact_channel', 'unknown',
+      L('How to apply', 'طريقة التقديم'),
+      L('The ad is on a chat platform itself, so how it asks you to apply cannot be read from the page.', 'الإعلان على منصة شات بنفسها، فطريقة التطبيق ما تتقراش من الصفحة.'),
+      null,
+      { ran: false, byHand: L('Open the post and look at how it asks you to apply, and keep to that route.', 'افتح البوست وشوف بيطلب منك تتواصل إزاي، والتزم بالطريق ده.') });
+  } else if (onlyMessaging) {
     add('contact_channel', 'bad',
       L('How to apply', 'طريقة التقديم'),
       L('The only way to apply is a chat app (WhatsApp/Telegram/DM), with no company email and no application form. Legitimate employers almost always have one of the two.', 'الطريقة الوحيدة للتقديم شات (واتساب/تليجرام/رسالة خاصة)، بدون إيميل شركة ولا فورم. أصحاب العمل الجادين غالبًا عندهم واحدة من الاتنين.'),
