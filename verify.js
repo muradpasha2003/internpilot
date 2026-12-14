@@ -168,7 +168,10 @@ export async function rdapLookup(domain, timeoutMs = 12000) {
       } catch { /* try the next endpoint */ }
     }
     if (!r) { out.error = 'RDAP answered ' + (lastStatus || 'no response'); return out; }
-    if (r.status === 404) { out.ok = true; out.registered = false; return out; }
+    // A 404 from RDAP means this registry publishes no record we can read. It
+    // does NOT mean the domain is unregistered: .me, .io, .sa and many others
+    // answer 404 for domains that exist. Only DNS can say a domain is absent.
+    if (r.status === 404) { out.error = 'no RDAP record for this domain'; return out; }
     if (!r.ok) { out.error = 'RDAP answered ' + r.status; return out; }
     const j = await r.json();
     out.ok = true;
@@ -784,10 +787,27 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
           { created: postingRdap.created });
       }
     } else {
-      add('posting_domain', 'unknown',
-        L('Posting domain', 'دومين الإعلان'),
-        L(`Could not get registration data for ${postingDomain}${postingRdap.error ? ' (' + postingRdap.error + ')' : ''}.`, `مش قادرين نجيب بيانات تسجيل ${postingDomain}${postingRdap.error ? ' (' + postingRdap.error + ')' : ''}.`),
-        { error: postingRdap.error });
+      // No registration record: ask DNS whether the domain exists at all, so a
+      // registry we cannot read never becomes an accusation of being fake.
+      const exists = await dnsLookup(postingDomain, 'A');
+      const absent = exists.status === 3 || /does not exist/i.test(exists.error || '');
+      if (absent) {
+        add('posting_domain', 'bad',
+          L('Posting domain', 'دومين الإعلان'),
+          L(`${postingDomain} does not exist: the domain has no DNS record at all. A link to a domain that does not exist is a strong sign of a fake posting.`, `${postingDomain} مش موجود: الدومين ملوش أي سجل في DNS. لينك لدومين مش موجود علامة قوية إن الإعلان وهمي.`),
+          { dns: exists.error });
+      } else if (exists.records.length) {
+        add('posting_domain', 'info',
+          L('Posting domain', 'دومين الإعلان'),
+          L(`${postingDomain} exists and answers in DNS, but its registration record could not be read${postingRdap.error ? ' (' + postingRdap.error + ')' : ''}, so its age is unknown.`, `${postingDomain} موجود وبيرد في DNS، بس سجل تسجيله مااتقراش${postingRdap.error ? ' (' + postingRdap.error + ')' : ''}، فالعمر مجهول.`),
+          { error: postingRdap.error, dns: exists.records.slice(0, 2) });
+      } else {
+        add('posting_domain', 'unknown',
+          L('Posting domain', 'دومين الإعلان'),
+          L(`Could not check ${postingDomain}: no registration record${postingRdap.error ? ' (' + postingRdap.error + ')' : ''} and DNS gave no clear answer.`, `مش قدرنا نفحص ${postingDomain}: مفيش سجل تسجيل${postingRdap.error ? ' (' + postingRdap.error + ')' : ''} و DNS ما اداش رد واضح.`),
+          { error: postingRdap.error },
+          { ran: false });
+      }
     }
   }
 
@@ -1016,6 +1036,15 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
   if (board && board.trust === 'high') risk -= 0.75;
   if (risk < 0) risk = 0;
 
+  // How much of the posting did we actually get to read? A page that hands us
+  // its own UI chrome, or a single line of text, is not a posting we can check.
+  const contentText = analysisText
+    .split(/\n+/)
+    .filter((line) => !/^\s*</.test(line) && !/^https?:\/\//i.test(line.trim()))
+    .join('\n');
+  const contentWords = (contentText.match(/[A-Za-z\u0600-\u06FF]{2,}/g) || []).length;
+  const tooThin = contentWords < 20;
+
   const ranCount = signals.filter((s) => s.ran).length;
   const unknownCount = signals.filter((s) => !s.ran).length;
   const material = signals.filter((s) => s.material);
@@ -1044,8 +1073,9 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
   // and none fired; a check that could not run is said out loud instead.
   let verdict;
   if (risk >= 4.5) verdict = 'high';
-  else if (fired || warned) verdict = 'unclear';
-  else if (analysisText.length < 120) verdict = 'unreadable';
+  else if (fired) verdict = 'unclear';
+  else if (tooThin) verdict = 'unreadable';
+  else if (warned) verdict = 'unclear';
   else if (materialRan < material.length) verdict = 'thin';
   else verdict = 'low';
 
@@ -1074,7 +1104,7 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
     signals,
     risk: Math.round(risk * 10) / 10,
     verdict,
-    checked: { done: ranCount, total: signals.length, unknown: unknownCount },
+    checked: { done: ranCount, total: signals.length, unknown: unknownCount, words: contentWords },
     gaps,
     odds,
     searchText: analysisText,
@@ -1124,4 +1154,4 @@ function guessCompanyDomain(company, emails, postingUrl) {
     if (d && !isFreeMail(d)) return d;
   }
   return '';
-    }
+}
