@@ -197,6 +197,11 @@ const BLOCK_MARKERS = [
   'just a moment', 'performing security verification', 'enable javascript and cookies',
   'attention required', 'access denied', 'are you a robot', 'verify you are human',
   'cf-browser-verification',
+  // A public reader that is itself blocked still answers 200 with the block
+  // page inside it, so the block page has to be recognised by its own words.
+  'blocked by network security', "you've been blocked", 'you\u2019ve been blocked',
+  'returned error 403', 'returned error 401', 'returned error 429',
+  'to continue, log in',
 ];
 
 function looksBlocked(text) {
@@ -607,7 +612,15 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
   const cleanUrl = url && /^https?:\/\//i.test(url.trim()) ? url.trim() : (findUrls(text)[0] || '');
   let body = (text || '').trim();
   const signals = [];
-  const add = (id, status, label, detail, evidence) => signals.push({ id, status, label, detail, evidence });
+  // What each check actually did. `ran: false` means it could not run on this
+  // posting (no employer named, no email found, page not read), whatever colour
+  // the row is shown in. `material` marks the checks that decide the headline:
+  // the wording search runs on demand, so it never does.
+  const add = (id, status, label, detail, evidence, opts = {}) => signals.push({
+    id, status, label, detail, evidence,
+    ran: opts.ran !== undefined ? opts.ran : status !== 'unknown',
+    material: opts.material !== undefined ? opts.material : true,
+  });
 
   /* --- read the page ------------------------------------------------ */
   let page = { ok: false, text: '', ld: null, source: null, error: null };
@@ -784,13 +797,15 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
       add('company_site', 'unknown',
         L('Company website', 'موقع الشركة'),
         L(`No website found for ${companyClean}, so its existence outside the posting was not checked.`, `ملقيناش موقع لـ ${companyClean}، فمش فحصنا وجودها خارج الإعلان.`),
-        null);
+        null,
+        { ran: false });
     }
   } else {
     add('company_site', 'info',
       L('Company website', 'موقع الشركة'),
       L('The posting does not name the employer ("Confidential Company" or nothing), so the company cannot be checked at all. Very common on Egyptian boards, but it is also how a harvesting ad hides.', 'الإعلان مش بيذكر اسم الشركة ("شركة سرية" أو مفيش)، فمش ممكن نفحص الشركة. ده شائع جدًا على المواقع المصرية، بس كمان ده اللي بيخلي إعلان جمع البيانات مخفي.'),
-      null);
+      null,
+      { ran: false });
   }
 
   /* --- how old is it ------------------------------------------------ */
@@ -852,7 +867,8 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
     add('fee', 'info',
       L('Money asked from you', 'فلوس مطلوبة منك'),
       L('No fee mentioned in what we read. If anyone asks you to pay later, stop.', 'مفيش رسوم مذكورة في اللي قرأناه. لو حد طلب منك فلوس بعدين، قف.'),
-      null);
+      null,
+      { ran: analysisText.length > 0 });
   }
 
   const onlyMessaging = (a.whatsapp || a.telegram || a.dmOnly) && !emails.length;
@@ -866,11 +882,17 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
       L('How to apply', 'طريقة التقديم'),
       L('A chat app is one of the contact routes. Normal for small Egyptian employers, but keep the conversation there only if the employer checks out.', 'الشات واحد من طرق التواصل. ده طبيعي عند شركات صغيرة في مصر، بس كمّل فيه لو صاحب العمل اتأكد إنه حقيقي.'),
       { whatsapp: a.whatsapp, telegram: a.telegram });
-  } else {
+  } else if (emails.length || board) {
     add('contact_channel', 'ok',
       L('How to apply', 'طريقة التقديم'),
       L('Application goes through a form, an email, or the board itself.', 'التقديم عن طريق فورم أو إيميل أو الموقع نفسه.'),
       null);
+  } else {
+    add('contact_channel', 'unknown',
+      L('How to apply', 'طريقة التقديم'),
+      L('No email, form or chat route in what we could read, so how to apply was not checked.', 'مفيش إيميل ولا فورم ولا شات في اللي قرأناه، فطريقة التقديم مااتفحصتش.'),
+      null,
+      { ran: false });
   }
 
   if (a.urgency && (a.feeHit || onlyMessaging || a.noExp)) {
@@ -894,7 +916,8 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
     canSearch
       ? L('Not checked yet. Press "Search the wording" to look for the exact phrase on other sites.', 'مااتفحصش لسه. اضغط "ابحث عن الصياغة" عشان تدور على نفس الجملة في مواقع تانية.')
       : L('Not checked: this version has no search index to match the text against other sites, and it says so instead of pretending.', 'مش بيتفحص: النسخة دي مفيهاش محرك بحث يطابق النص مع مواقع تانية، وبنقول كده بدل ما نخمّن.'),
-    { pending: canSearch });
+    { pending: canSearch },
+    { material: false });
 
   /* --- score -------------------------------------------------------- */
   const weights = { bad: 3, warn: 1.25, ok: -0.75, info: 0, unknown: 0 };
@@ -903,14 +926,37 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
   if (board && board.trust === 'high') risk -= 0.75;
   if (risk < 0) risk = 0;
 
-  const checkedCount = signals.filter((s) => s.status !== 'unknown').length;
-  const unknownCount = signals.filter((s) => s.status === 'unknown').length;
+  const ranCount = signals.filter((s) => s.ran).length;
+  const unknownCount = signals.filter((s) => !s.ran).length;
+  const material = signals.filter((s) => s.material);
+  const materialRan = material.filter((s) => s.ran).length;
+  const fired = signals.filter((s) => s.status === 'bad').length;
+  const warned = signals.filter((s) => s.status === 'warn').length;
 
+  // Every check that did not run, said out loud with what the student can do
+  // about it by hand. This is the body of any verdict that is not allowed to
+  // call the posting safe.
+  const BY_HAND = {
+    page: L('Open the posting yourself and read it; we could not read the page.', 'افتح الإعلان بنفسك واقرأه؛ إحنا ما قدرناش نقرأ الصفحة.'),
+    contact_email: L('Look for a contact address in the ad. With no email we cannot tell a company address from a free mailbox.', 'دوّر على إيميل تواصل في الإعلان. من غير إيميل مش نقدر نفرق بين إيميل شركة وإيميل مجاني.'),
+    company_site: L('Search the employer\'s name yourself and open its website or LinkedIn page. The ad does not name the employer, so nothing about the company was checked.', 'دوّر على اسم صاحب العمل بنفسك وافتح موقعه أو صفحته على لينكدإن. الإعلان مش بيذكر الشركة، فمفيش حاجة عن الشركة اتفحصت.'),
+    age: L('Look for a posting date on the ad. With no date and no archive copy, its age is unknown.', 'دوّر على تاريخ نشر في الإعلان. من غير تاريخ ولا نسخة محفوظة، العمر مجهول.'),
+    posting_domain: L('Check who registered the site the ad links to (a domain lookup or whois).', 'اتأكد مين سجل الموقع اللي الإعلان بيوصل ليه (بحث دومين أو whois).'),
+    fee: L('Read the ad for any fee or deposit. We had no text to search.', 'اقرأ الإعلان وشوف لو فيه رسوم أو تأمين. مكنش عندنا نص نبحث فيه.'),
+    contact_channel: L('Look at how the ad asks you to apply, and keep to that route.', 'بص الإعلان بيطلب منك تتواصل إزاي، والتزم بالطريق ده.'),
+  };
+  const gaps = material.filter((s) => !s.ran).map((s) => ({
+    id: s.id, label: s.label, byHand: BY_HAND[s.id] || null,
+  }));
+
+  // The verdict is a function of what actually ran, never of what came back
+  // empty. "Nothing suspicious" is only allowed when every material check ran
+  // and none fired; a check that could not run is said out loud instead.
   let verdict;
-  if (checkedCount <= 1) verdict = 'unknown';
-  else if (risk >= 4.5) verdict = 'high';
-  else if (risk >= 1.5) verdict = 'unclear';
-  else if (unknownCount >= 4 || checkedCount < 4) verdict = 'thin';
+  if (risk >= 4.5) verdict = 'high';
+  else if (fired || warned) verdict = 'unclear';
+  else if (analysisText.length < 120) verdict = 'unreadable';
+  else if (materialRan < material.length) verdict = 'thin';
   else verdict = 'low';
 
   const posting = {
@@ -938,7 +984,8 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
     signals,
     risk: Math.round(risk * 10) / 10,
     verdict,
-    checked: { done: checkedCount, total: signals.length, unknown: unknownCount },
+    checked: { done: ranCount, total: signals.length, unknown: unknownCount },
+    gaps,
     odds,
     searchText: analysisText,
     canSearch,
