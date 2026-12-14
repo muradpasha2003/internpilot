@@ -833,16 +833,21 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
       const emailMx = await dnsLookup(emailDomain, 'MX');
       const emailRdap = await rdapLookup(emailDomain);
       const emailAge = emailRdap.created ? yearsBetween(now, emailRdap.created) : null;
-      if (!emailMx.records.length && !emailMx.error) {
-        add('contact_email', 'bad',
-          L('Contact email', 'إيميل التواصل'),
-          L(`${emailDomain} has no mail server configured, so ${emails[0]} probably cannot receive mail.`, `${emailDomain} مفيهوش سيرفر بريد، يعني ${emails[0]} غالبًا مش بيستقبل رسائل.`),
-          { email: emails[0] });
-      } else if (emailAge !== null && emailAge < 0.5) {
+      // Zero MX records never means the address is dead: a domain with an A
+      // record still receives mail through that record (implicit MX). So this
+      // is a note about what is published, never a flag, and it must not move
+      // the verdict off clean.
+      const noPublishedMx = !emailMx.records.length && !emailMx.error;
+      if (emailAge !== null && emailAge < 0.5) {
         add('contact_email', 'bad',
           L('Contact email', 'إيميل التواصل'),
           L(`${emails[0]} sits on ${emailDomain}, registered ${Math.max(1, Math.round(emailAge * 12))} month(s) ago.`, `${emails[0]} على دومين ${emailDomain} متسجل من ${Math.max(1, Math.round(emailAge * 12))} شهر.`),
           { email: emails[0], created: emailRdap.created });
+      } else if (noPublishedMx) {
+        add('contact_email', 'info',
+          L('Contact email', 'إيميل التواصل'),
+          L(`${emailDomain} publishes no mail-server record (MX). That is unusual for a company, but it does not mean ${emails[0]} is dead: mail can still reach the domain's address record. Worth confirming the address with the employer.`, `دومين ${emailDomain} مش ناشر سجل سيرفر بريد (MX). ده غريب على شركة، بس مش معناه إن ${emails[0]} ميت: البريد ممكن يوصل على سجل العنوان بتاع الدومين. يستاهل تتأكد من الإيميل مع صاحب العمل.`),
+          { email: emails[0], noPublishedMx: true });
       } else if (emailAge !== null) {
         add('contact_email', 'ok',
           L('Contact email', 'إيميل التواصل'),
