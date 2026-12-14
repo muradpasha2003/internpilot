@@ -2,9 +2,9 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797214245';
-import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797214245';
-import { EXAMPLE } from './example.js?v=1797214245';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797240222';
+import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797240222';
+import { EXAMPLE } from './example.js?v=1797240222';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -63,7 +63,10 @@ const STR = {
     exampleChip: 'Example',
     exampleNote: 'A real posting, checked on {date} with a sample profile. Not a live result.',
     exampleCta: 'Check your own posting',
-    exampleMore: 'and {n} more checks, {u} of which could not be run at all',
+    exampleFlags: 'Red flags:',
+    exampleUnchecked: 'Could not check:',
+    exampleSeeFull: 'see all 8 checks',
+    exampleHideFull: 'hide the checks',
     searchBtn: 'Search the wording',
     searching: 'Searching…',
     pasteTitle: 'Paste the text of the posting',
@@ -127,7 +130,10 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     exampleChip: 'مثال',
     exampleNote: 'إعلان حقيقي، اتفحص في {date} ببيانات تجريبية. مش نتيجة لايف.',
     exampleCta: 'افحص إعلانك',
-    exampleMore: 'و{n} فحص كمان، منهم {u} ما قدرناش نعملهم خالص',
+    exampleFlags: 'علامات خطر:',
+    exampleUnchecked: 'ما اتنفذش:',
+    exampleSeeFull: 'شوف الـ٨ فحوصات كلها',
+    exampleHideFull: 'اخفي الفحوصات',
     searchBtn: 'ابحث عن الصياغة',
     searching: 'بندور…',
     pasteTitle: 'الصق نص الإعلان',
@@ -315,15 +321,60 @@ function renderExample() {
   box.appendChild(top);
 
   const verdictKey = { high: 'verdictHigh', unclear: 'verdictUnclear', thin: 'verdictThin', low: 'verdictLow', unknown: 'verdictUnknown' }[r.verdict];
-  const bodyKey = { high: 'highBody', unclear: 'unclearBody', thin: 'thinBody', low: 'lowBody', unknown: 'unknownBody' }[r.verdict];
   box.appendChild(el('h2', 'example-verdict', t(verdictKey)));
-  box.appendChild(el('p', 'example-body', t(bodyKey)));
 
-  const shown = r.signals.filter((s) => s.status === 'bad').slice(0, 2);
-  const rows = shown;
+  const bad = r.signals.filter((s) => s.status === 'bad');
+  const unknown = r.signals.filter((s) => s.status === 'unknown');
+  if (bad.length) {
+    const line = el('p', 'example-flags');
+    line.appendChild(el('strong', '', t('exampleFlags') + ' '));
+    line.appendChild(document.createTextNode(bad.map((s) => pick(s.label)).join(' · ')));
+    box.appendChild(line);
+  }
+  if (unknown.length) {
+    const line = el('p', 'example-unchecked');
+    line.appendChild(el('strong', '', t('exampleUnchecked') + ' '));
+    line.appendChild(document.createTextNode(unknown.map((s) => pick(s.label)).join(' · ')));
+    box.appendChild(line);
+  }
+  if (r.odds) {
+    const levelKey = { good: 'oddsGood', plausible: 'oddsPlausible', stretch: 'oddsStretch', longshot: 'oddsLongshot', unknown: 'oddsUnknown' }[r.odds.level];
+    const line = el('p', 'example-odds');
+    line.appendChild(el('strong', '', t('oddsTitle') + ' '));
+    line.appendChild(el('span', 'level ' + r.odds.level, t(levelKey)));
+    if (r.odds.reasons && r.odds.reasons.length) {
+      const reason = pick(r.odds.reasons[0]);
+      line.appendChild(document.createTextNode(' — ' + (reason.length > 90 ? reason.slice(0, 88) + '…' : reason)));
+    }
+    box.appendChild(line);
+  }
+
+  const actions = el('div', 'example-actions');
+  const cta = el('button', 'primary small', t('exampleCta'));
+  cta.type = 'button';
+  cta.addEventListener('click', () => {
+    const ta = document.getElementById('input');
+    ta.focus();
+    ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  actions.appendChild(cta);
+
+  const more = el('button', 'link', t('exampleSeeFull'));
+  more.type = 'button';
+  more.addEventListener('click', () => {
+    const detail = box.querySelector('.example-detail');
+    if (!detail) return;
+    detail.hidden = !detail.hidden;
+    more.textContent = detail.hidden ? t('exampleSeeFull') : t('exampleHideFull');
+  });
+  actions.appendChild(more);
+  box.appendChild(actions);
+
+  const detail = el('div', 'example-detail');
+  detail.hidden = true;
   const ul = el('ul', 'example-signals');
   const chipKey = { ok: 'chipOk', warn: 'chipWarn', bad: 'chipBad', info: 'chipInfo', unknown: 'chipUnknown' };
-  rows.forEach((s) => {
+  r.signals.forEach((s) => {
     const li = el('li');
     li.appendChild(el('span', 'chip ' + s.status, t(chipKey[s.status])));
     const body = el('div', 'example-signal-body');
@@ -332,33 +383,8 @@ function renderExample() {
     li.appendChild(body);
     ul.appendChild(li);
   });
-  box.appendChild(ul);
-  const rest = r.signals.length - rows.length;
-  const unknown = r.signals.filter((s) => s.status === 'unknown').length;
-  if (rest > 0) {
-    box.appendChild(el('p', 'example-more',
-      t('exampleMore').replace('{n}', rest).replace('{u}', unknown)));
-  }
-
-  if (r.odds) {
-    const levelKey = { good: 'oddsGood', plausible: 'oddsPlausible', stretch: 'oddsStretch', longshot: 'oddsLongshot', unknown: 'oddsUnknown' }[r.odds.level];
-    const line = el('p', 'example-odds');
-    line.appendChild(el('strong', '', t('oddsTitle') + ' '));
-    line.appendChild(el('span', 'level ' + r.odds.level, t(levelKey)));
-    if (r.odds.reasons && r.odds.reasons.length) {
-      line.appendChild(document.createTextNode(' — ' + pick(r.odds.reasons[0])));
-    }
-    box.appendChild(line);
-  }
-
-  const cta = el('button', 'ghost small', t('exampleCta'));
-  cta.type = 'button';
-  cta.addEventListener('click', () => {
-    const ta = document.getElementById('input');
-    ta.focus();
-    ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
-  box.appendChild(cta);
+  detail.appendChild(ul);
+  box.appendChild(detail);
 }
 
 function renderResult(r, keepScroll) {
