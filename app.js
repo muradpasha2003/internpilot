@@ -2,8 +2,9 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797200372';
-import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797200372';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797214084';
+import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797214084';
+import { EXAMPLE } from './example.js';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -59,6 +60,10 @@ const STR = {
     footNote: 'Built for Egyptian students. No login.',
     chipOk: 'Checked', chipWarn: 'Careful', chipBad: 'Red flag', chipInfo: 'Note', chipUnknown: 'Not checked',
     importBad: 'That file could not be read as an InternPilot export.',
+    exampleChip: 'Example',
+    exampleNote: 'A real posting, checked on {date} with a sample profile. Not a live result.',
+    exampleCta: 'Check your own posting',
+    exampleMore: 'and {n} more checks, including what we could not run',
     searchBtn: 'Search the wording',
     searching: 'Searching…',
     pasteTitle: 'Paste the text of the posting',
@@ -119,6 +124,10 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     footNote: 'معمول لطلبة مصر. من غير تسجيل.',
     chipOk: 'اتفحص', chipWarn: 'خد بالك', chipBad: 'علامة خطر', chipInfo: 'ملاحظة', chipUnknown: 'مااتفحصش',
     importBad: 'الملف ده مش تصدير من InternPilot.',
+    exampleChip: 'مثال',
+    exampleNote: 'إعلان حقيقي، اتفحص في {date} ببيانات تجريبية. مش نتيجة لايف.',
+    exampleCta: 'افحص إعلانك',
+    exampleMore: 'و{n} فحص كمان، منهم اللي ما قدرناش نعمله',
     searchBtn: 'ابحث عن الصياغة',
     searching: 'بندور…',
     pasteTitle: 'الصق نص الإعلان',
@@ -247,6 +256,8 @@ async function runCheck() {
       searchEndpoint: SEARCH_ENDPOINT,
     });
     lastResult = result;
+    const ex = document.getElementById('exampleCard');
+    if (ex) ex.hidden = true;
     count('check');
     renderResult(result);
   } catch (err) {
@@ -288,6 +299,60 @@ function el(tag, cls, text) {
 }
 
 const pick = (obj) => (obj && (obj[lang] || obj.en)) || '';
+
+function renderExample() {
+  const box = document.getElementById('exampleCard');
+  if (!box) return;
+  const r = EXAMPLE.result;
+  box.innerHTML = '';
+  box.hidden = false;
+
+  const top = el('div', 'example-top');
+  top.appendChild(el('span', 'example-chip', t('exampleChip')));
+  top.appendChild(el('span', 'example-note', t('exampleNote').replace('{date}', EXAMPLE.checkedAt)));
+  box.appendChild(top);
+
+  const verdictKey = { high: 'verdictHigh', unclear: 'verdictUnclear', thin: 'verdictThin', low: 'verdictLow', unknown: 'verdictUnknown' }[r.verdict];
+  const bodyKey = { high: 'highBody', unclear: 'unclearBody', thin: 'thinBody', low: 'lowBody', unknown: 'unknownBody' }[r.verdict];
+  box.appendChild(el('h2', 'example-verdict', t(verdictKey)));
+  box.appendChild(el('p', 'example-body', t(bodyKey)));
+
+  const shown = r.signals.filter((s) => s.status === 'bad' || s.status === 'warn').slice(0, 3);
+  const unchecked = r.signals.filter((s) => s.status === 'unknown').slice(0, 1);
+  const rows = shown.concat(unchecked);
+  const ul = el('ul', 'example-signals');
+  const chipKey = { ok: 'chipOk', warn: 'chipWarn', bad: 'chipBad', info: 'chipInfo', unknown: 'chipUnknown' };
+  rows.forEach((s) => {
+    const li = el('li');
+    li.appendChild(el('span', 'chip ' + s.status, t(chipKey[s.status])));
+    li.appendChild(el('span', 'example-signal-label', pick(s.label) + ': '));
+    li.appendChild(el('span', 'example-signal-detail', pick(s.detail)));
+    ul.appendChild(li);
+  });
+  box.appendChild(ul);
+  const rest = r.signals.length - rows.length;
+  if (rest > 0) box.appendChild(el('p', 'example-more', t('exampleMore').replace('{n}', rest)));
+
+  if (r.odds) {
+    const levelKey = { good: 'oddsGood', plausible: 'oddsPlausible', stretch: 'oddsStretch', longshot: 'oddsLongshot', unknown: 'oddsUnknown' }[r.odds.level];
+    const line = el('p', 'example-odds');
+    line.appendChild(el('strong', '', t('oddsTitle') + ' '));
+    line.appendChild(el('span', 'level ' + r.odds.level, t(levelKey)));
+    if (r.odds.reasons && r.odds.reasons.length) {
+      line.appendChild(document.createTextNode(' — ' + pick(r.odds.reasons[0])));
+    }
+    box.appendChild(line);
+  }
+
+  const cta = el('button', 'ghost small', t('exampleCta'));
+  cta.type = 'button';
+  cta.addEventListener('click', () => {
+    const ta = document.getElementById('input');
+    ta.focus();
+    ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  box.appendChild(cta);
+}
 
 function renderResult(r, keepScroll) {
   const box = document.getElementById('result');
@@ -656,3 +721,4 @@ count('load');
 fillProfileForm();
 renderApps();
 applyLang();
+renderExample();

@@ -293,3 +293,34 @@ textarea, input[type="text"], input[type="url"] {
 }
 .verdict h2, .verdict p, .signal-label, .signal-detail,
 .odds li, .app-role, .app-company { text-align: start; }
+
+/* example result shown before the input */
+.example {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--card);
+  padding: 14px 16px 16px;
+  margin: 0 0 18px;
+}
+.example-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.example-chip {
+  background: var(--ink);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.example-note { font-size: 12.5px; color: var(--ink-3); unicode-bidi: plaintext; }
+.example-verdict { font-size: 18px; margin: 0 0 6px; line-height: 1.3; }
+.example-body { color: var(--ink-2); font-size: 14px; margin: 0 0 10px; }
+.example-signals { list-style: none; margin: 0 0 8px; padding: 0; }
+.example-signals li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.example-signals li:first-child { border-top: none; }
+.example-signal-label { font-weight: 600; }
+.example-signal-detail { color: var(--ink-2); unicode-bidi: plaintext; }
+.example-more { font-size: 12.5px; color: var(--ink-3); margin: 0 0 8px; }
+.example-odds { font-size: 13.5px; color: var(--ink-2); margin: 0 0 12px; }
