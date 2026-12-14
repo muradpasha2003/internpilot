@@ -2,7 +2,7 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797311000';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797313000';
 import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797269939';
 import { EXAMPLE } from './example.js?v=1797310000';
 
@@ -174,6 +174,11 @@ function applyLang() {
   });
   renderApps();
   if (lastResult) renderResult(lastResult, true);
+  // The example card is built from its own render function, so switching
+  // language has to rebuild it or an Arabic reader keeps an English card at
+  // the top of the page. Only when it is visible: after a check it is hidden.
+  const exampleCard = document.getElementById('exampleCard');
+  if (exampleCard && !exampleCard.hidden) renderExample();
 }
 
 /* ------------------------------------------------------------------ */
