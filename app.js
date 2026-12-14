@@ -2,9 +2,9 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797240445';
-import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797240445';
-import { EXAMPLE } from './example.js?v=1797240445';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797248488';
+import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797248488';
+import { EXAMPLE } from './example.js?v=1797248488';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -56,7 +56,7 @@ const STR = {
     pMajor: 'Major', pExp: 'Experience', expNone: 'None yet', exp3: '~3 months', exp6: '~6 months', exp12: '~1 year', exp24: '~2 years', exp36: '3+ years',
     pEnglish: 'English', engBasic: 'Basic', engGood: 'Good', engFluent: 'Fluent',
     pSkills: 'Skills (comma separated)', saveProfile: 'Save', savedMsg: 'Saved',
-    privacyNote: 'No account, and no posting text is stored: checks run from your browser to public registries (RDAP, DNS, the Wayback Machine) and, when a page cannot be read directly, to a public text reader. We count page loads, checks run and how many browsers come back on another day, using a random number kept in this browser; no IP address, no device details and nothing about the posting is recorded.',
+    privacyNote: 'No account, and no posting text is stored: checks run from your browser to public registries (RDAP, DNS, the Wayback Machine) and, when a page cannot be read directly, to a public text reader. We count visits, checks run and how many browsers come back on another day, using a random number kept in this browser; no IP address, no device details and nothing about the posting is recorded.',
     footNote: 'Built for Egyptian students. No login.',
     chipOk: 'Checked', chipWarn: 'Careful', chipBad: 'Red flag', chipInfo: 'Note', chipUnknown: 'Not checked',
     importBad: 'That file could not be read as an InternPilot export.',
@@ -123,7 +123,7 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     pMajor: 'التخصص', pExp: 'الخبرة', expNone: 'مفيش', exp3: '~٣ شهور', exp6: '~٦ شهور', exp12: '~سنة', exp24: '~سنتين', exp36: '٣ سنين أو أكتر',
     pEnglish: 'الإنجليزي', engBasic: 'مبتدئ', engGood: 'كويس', engFluent: 'بطلاقة',
     pSkills: 'المهارات (بينهم فاصلة)', saveProfile: 'احفظ', savedMsg: 'اتحفظ',
-    privacyNote: 'مفيش حساب، ونص الإعلان مش بيتخزن: الفحص بيتم من متصفحك لسجلات عامة (RDAP و DNS وأرشيف الويب)، ولو الصفحة مش بتتقرأ مباشرة بنستخدم قارئ نصوص عام. بنعدّ عدد فتحات الصفحة وعدد الفحوصات وعدد المتصفحات اللي بترجع في يوم تاني، برقم عشوائي محفوظ في المتصفح ده؛ مفيش IP ولا بيانات جهاز ولا أي حاجة عن الإعلان بتتسجل.',
+    privacyNote: 'مفيش حساب، ونص الإعلان مش بيتخزن: الفحص بيتم من متصفحك لسجلات عامة (RDAP و DNS وأرشيف الويب)، ولو الصفحة مش بتتقرأ مباشرة بنستخدم قارئ نصوص عام. بنعدّ الزيارات وعدد الفحوصات وعدد المتصفحات اللي بترجع في يوم تاني، برقم عشوائي محفوظ في المتصفح ده؛ مفيش IP ولا بيانات جهاز ولا أي حاجة عن الإعلان بتتسجل.',
     footNote: 'معمول لطلبة مصر. من غير تسجيل.',
     chipOk: 'اتفحص', chipWarn: 'خد بالك', chipBad: 'علامة خطر', chipInfo: 'ملاحظة', chipUnknown: 'مااتفحصش',
     importBad: 'الملف ده مش تصدير من InternPilot.',
