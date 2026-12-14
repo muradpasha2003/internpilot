@@ -303,6 +303,9 @@ textarea, input[type="text"], input[type="url"] {
 /* Long unbroken tokens - an email address, a domain, a URL - must wrap
    instead of pushing the box wider than the phone. At 320 wide an address
    inside a check was clipped and the layout viewport grew past the device. */
+/* The tab bar is sticky at the top (54px tall). Anything scrolled to must
+   clear it, or the verdict headline lands sliced in half under the bar. */
+#result, #exampleCard { scroll-margin-top: 64px; }
 .signal-head > div { min-width: 0; }
 .verdict h2, .verdict p, .verdict .counts,
 .signal-label, .signal-detail,
