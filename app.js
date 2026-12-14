@@ -4,7 +4,7 @@
  */
 import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797299000';
 import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797269939';
-import { EXAMPLE } from './example.js?v=1797269939';
+import { EXAMPLE } from './example.js?v=1797310000';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -66,7 +66,7 @@ const STR = {
     chipOk: 'Checked', chipWarn: 'Careful', chipBad: 'Red flag', chipInfo: 'Note', chipUnknown: 'Not checked',
     importBad: 'That file could not be read as an InternPilot export.',
     exampleChip: 'Example',
-    exampleNote: 'Real posting, checked {date}, sample profile — not live.',
+    exampleNote: 'Example posting, checked {date}, sample profile — not live.',
     exampleCta: 'Check yours',
     exampleFlags: 'Red flags:',
     exampleUnchecked: 'Could not check:',
@@ -138,7 +138,7 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     chipOk: 'اتفحص', chipWarn: 'خد بالك', chipBad: 'علامة خطر', chipInfo: 'ملاحظة', chipUnknown: 'مااتفحصش',
     importBad: 'الملف ده مش تصدير من InternPilot.',
     exampleChip: 'مثال',
-    exampleNote: 'إعلان حقيقي، اتفحص {date}، ببيانات تجريبية — مش لايف.',
+    exampleNote: 'إعلان نموذجي، اتفحص {date}، ببيانات تجريبية — مش لايف.',
     exampleCta: 'افحص إعلانك',
     exampleFlags: 'علامات خطر:',
     exampleUnchecked: 'ما اتنفذش:',
@@ -788,3 +788,4 @@ fillProfileForm();
 renderApps();
 applyLang();
 renderExample();
+
