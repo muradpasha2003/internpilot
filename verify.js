@@ -117,6 +117,29 @@ export function findEmails(text) {
   return out;
 }
 
+/** Addresses that are template placeholders, not a real employer contact. */
+const PLACEHOLDER_MAIL = /^(?:yourname|your\.name|hr|careers|jobs|info|contact|name|email)@(?:company|yourcompany|example|domain)\.(?:com|net|org)$/i;
+
+/**
+ * Emails a page actually publishes: mailto links first, then plain addresses,
+ * minus template placeholders and image filenames.
+ */
+export function findEmailsInHtml(html) {
+  const out = [];
+  const push = (raw) => {
+    let e = String(raw || '').toLowerCase().trim().replace(/^mailto:/, '').split('?')[0];
+    try { e = decodeURIComponent(e); } catch { /* keep as-is */ }
+    if (!/^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(e)) return;
+    if (PLACEHOLDER_MAIL.test(e)) return;
+    if (/\.(png|jpe?g|gif|webp|svg)$/.test(e)) return;
+    if (/^(no-?reply|donotreply)@/.test(e)) return;
+    if (!out.includes(e)) out.push(e);
+  };
+  for (const m of String(html || '').matchAll(/mailto:([^"'<>\s]+)/gi)) push(m[1]);
+  for (const m of String(html || '').matchAll(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g)) push(m[0]);
+  return out;
+}
+
 export function findPhones(text) {
   const re = /(?:\+?20|0)\s?1[0125]\d{8}\b/g;
   return [...new Set((text || '').match(re) || [])].map((p) => p.replace(/\s/g, ''));
@@ -224,6 +247,46 @@ function htmlToText(html) {
   );
 }
 
+function pageTitle(html) {
+  const m = /<title[^>]*>([\s\S]{0,300}?)<\/title>/i.exec(html || '');
+  const t = m ? htmlToText(m[1]) : '';
+  if (t) return t;
+  const og = /<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']{1,120})["']/i.exec(html || '');
+  return og ? og[1].trim() : '';
+}
+
+/* Domains that are never the employer's own site. */
+const NOT_EMPLOYER_SITE = /(^|\.)(linkedin|facebook|fb|twitter|x|instagram|youtube|tiktok|telegram|whatsapp|wa|apple|google|play|gstatic|googleapis|cloudflare|cloudflareinsights|w3|schema|bit\.ly|linktr|t\.me|wuzzuf|wuzzuf-data|bayt|indeed|tanqeeb|jobzella|forasna|akhtaboot|glassdoor|olx|dubizzle|facebookmail|mailchi|forms\.gle|docs\.google|drive\.google)\./i;
+
+/**
+ * A job board's own company page often lists the employer's website. Read that
+ * page and return the domain that looks like this company's own site, or ''.
+ * A candidate is only accepted when its domain carries the company name, so a
+ * partner or advertising link on the page is never mistaken for the employer.
+ */
+export async function companySiteFromProfile(profileUrl, boardDomain, companyName) {
+  const out = { domain: '', profileUrl: profileUrl || '', error: null };
+  if (!profileUrl || !companyName) return out;
+  const page = await readPostingPage(profileUrl, 15000);
+  if (!page.ok || !page.html) { out.error = page.error || 'company page not read'; return out; }
+  const key = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const target = key(companyName);
+  if (!target) return out;
+  const hosts = new Set();
+  for (const m of page.html.matchAll(/https?:\/\/([A-Za-z0-9.\-]+\.[A-Za-z]{2,})/g)) {
+    hosts.add(m[1].toLowerCase().replace(/^www\./, ''));
+  }
+  const ok = [...hosts].filter((h) => {
+    if (!h || (boardDomain && (h === boardDomain || h.endsWith('.' + boardDomain)))) return false;
+    if (NOT_EMPLOYER_SITE.test(h + '.')) return false;
+    const flat = key(h);
+    return flat.includes(target) || (flat.length >= 4 && target.includes(flat.split('.')[0]));
+  });
+  ok.sort((a, b) => a.length - b.length);
+  out.domain = ok[0] || '';
+  return out;
+}
+
 export function parseJobPostingLd(html) {
   const out = [];
   const re = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
@@ -246,7 +309,7 @@ export function parseJobPostingLd(html) {
  * public text reader. Returns { ok, text, html, ld, source, error }.
  */
 export async function readPostingPage(url, timeoutMs = 20000) {
-  const out = { ok: false, text: '', html: '', ld: null, source: null, error: null };
+  const out = { ok: false, text: '', html: '', title: '', ld: null, source: null, error: null };
   if (!url) { out.error = 'no url'; return out; }
 
   try {
@@ -257,6 +320,7 @@ export async function readPostingPage(url, timeoutMs = 20000) {
         out.ok = true;
         out.html = html;
         out.text = htmlToText(html);
+        out.title = pageTitle(html);
         out.ld = parseJobPostingLd(html);
         out.source = 'direct';
         return out;
@@ -340,7 +404,10 @@ export function analyseText(text) {
   const feeNegated = NEGATED_FEE.test(t);
   const whatsapp = /\bwhats\s?app\b|واتس|واتساب|wa\.me\//i.test(t);
   const telegram = /\btelegram\b|تلجرام|تليجرام|t\.me\//i.test(t);
-  const dmOnly = /(?:send|drop)\s+(?:me\s+)?(?:a\s+)?(?:dm|message)\b|كلمني\s*(?:خاص|على الخاص)|ابعتلى\s*(?:خاص|رسالة)/i.test(t);
+  const dmOnly = /(?:send|drop)\s+(?:me\s+)?(?:a\s+)?(?:dm|message)\b|\bd\.?\s?m\.?\s+(?:me|us)\b|\binbox\s+(?:me|us)\b|\bmessage\s+(?:me|us)\s+(?:privately|directly|in\s+private)\b|\b(?:text|ping)\s+me\s+(?:privately|directly|on\s+private)\b|كلمني\s*(?:خاص|على الخاص|برايفت)|ابعتلى\s*(?:خاص|رسالة|مسج|برايفت)|(?:خاص|برايفت)\s+بس/i.test(t);
+  // A link to a real application form means the ad is not chat-only, even when
+  // it also says "DM me".
+  const applyLinks = findUrls(t).filter((u) => !/wa\.me|api\.whatsapp|t\.me|telegram|whatsapp|chat\.whatsapp|m\.me\//i.test(u));
   const urgency = /\b(?:urgent(?:ly)?|asap|immediately|apply now|limited seats|hiring now)\b|مطلوب\s*فور|بسرعه|عدد\s*محدود|اماكن\s*محدوده|قدم\s*حالا|سارع/i.test(t);
   const noExp = /\bno\s+(?:previous\s+)?experience\s+(?:needed|required|necessary)\b|بدون\s*خبر[هة]|لا\s*يشترط\s*الخبر[هة]/i.test(t);
   const bigMoney = /\b(?:earn|salary|up\s*to)\b[^.\n]{0,40}\b\d{2,3}[,.]?\d{0,3}\s*(?:egp|le|k)\b|ربح\s*\d+/i.test(t);
@@ -379,6 +446,7 @@ export function analyseText(text) {
     whatsapp,
     telegram,
     dmOnly,
+    applyLinks,
     urgency,
     noExp,
     bigMoney,
@@ -620,6 +688,7 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
     id, status, label, detail, evidence,
     ran: opts.ran !== undefined ? opts.ran : status !== 'unknown',
     material: opts.material !== undefined ? opts.material : true,
+    byHand: opts.byHand || null,
   });
 
   /* --- read the page ------------------------------------------------ */
@@ -636,7 +705,11 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
   const postingDomain = registrableDomain(postingHost);
   const board = BOARDS[postingDomain] || null;
 
-  const emails = findEmails(analysisText);
+  const pageEmails = findEmailsInHtml(page.html || '').filter((e) => {
+    const d = registrableDomain(e.split('@')[1] || '');
+    return !(board && d === postingDomain);
+  });
+  const emails = [...new Set([...findEmails(analysisText), ...pageEmails])];
   const phones = findPhones(analysisText);
   const a = analyseText(analysisText);
 
@@ -766,16 +839,32 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
         L('The contact email is on the same domain as the posting.', 'إيميل التواصل على نفس دومين الإعلان.'),
         { postingDomain });
     }
+  } else if (board && board.trust !== 'low') {
+    add('contact_email', 'info',
+      L('Contact email', 'إيميل التواصل'),
+      L(`No contact email is published in what we read. ${board.name} takes the application itself, so there is no free-mailbox signal to check here; the employer is checked through the board and its website instead.`,
+        `مفيش إيميل تواصل منشور في اللي قرأناه. ${board.name} بيستقبل التقديم بنفسه، فمفيش إشارة إيميل مجاني نفحصها هنا؛ الشركة بتتفحص عن طريق الموقع وموقعها.`),
+      null);
   } else {
     add('contact_email', 'unknown',
       L('Contact email', 'إيميل التواصل'),
       L('No contact email in what we could read, so this check did not run.', 'مفيش إيميل تواصل في اللي قرأناه، فالفحص ده ما اتنفذش.'),
-      null);
+      null,
+      { byHand: L('Look for a contact address in the ad. With no email we cannot tell a company address from a free mailbox.', 'دوّر على إيميل تواصل في الإعلان. من غير إيميل مش نقدر نفرق بين إيميل شركة وإيميل مجاني.') });
   }
 
   /* --- company presence -------------------------------------------- */
   if (companyClean && !/confidential/i.test(companyClean)) {
-    const companyDomainGuess = guessCompanyDomain(companyClean, emails, cleanUrl);
+    let companyDomainGuess = guessCompanyDomain(companyClean, emails, cleanUrl);
+    let siteVia = '';
+    if (!companyDomainGuess && board && postingDomain) {
+      // The board's own company page usually lists the employer's website.
+      const profileUrl = (ld && ld.hiringOrganization && ld.hiringOrganization.sameAs) || '';
+      if (profileUrl && registrableDomain(hostOf(profileUrl)) === postingDomain) {
+        const found = await companySiteFromProfile(profileUrl, postingDomain, companyClean);
+        if (found.domain) { companyDomainGuess = found.domain; siteVia = board.name; }
+      }
+    }
     if (companyDomainGuess) {
       const site = await readPostingPage('https://' + companyDomainGuess, 15000);
       const companyRdap = await rdapLookup(companyDomainGuess);
@@ -785,8 +874,9 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
           .some((w) => site.text.toLowerCase().includes(w.toLowerCase()));
         add('company_site', mentions ? 'ok' : 'info',
           L('Company website', 'موقع الشركة'),
-          L(`${companyDomainGuess} is live${mentions ? ' and mentions ' + companyClean : ''}.`, `${companyDomainGuess} شغال${mentions ? ' وفيه ذكر لـ ' + companyClean : ''}.`),
-          { domain: companyDomainGuess, mentions });
+          L(`${companyDomainGuess} is live${mentions ? ' and mentions ' + companyClean : ''}${siteVia ? ` (website listed on the ${siteVia} company page)` : ''}.`,
+            `${companyDomainGuess} شغال${mentions ? ' وفيه ذكر لـ ' + companyClean : ''}${siteVia ? ` (الموقع مذكور في صفحة الشركة على ${siteVia})` : ''}.`),
+          { domain: companyDomainGuess, mentions, via: siteVia || null });
       } else {
         add('company_site', ageYears !== null && ageYears > 3 ? 'info' : 'warn',
           L('Company website', 'موقع الشركة'),
@@ -796,16 +886,16 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
     } else {
       add('company_site', 'unknown',
         L('Company website', 'موقع الشركة'),
-        L(`No website found for ${companyClean}, so its existence outside the posting was not checked.`, `ملقيناش موقع لـ ${companyClean}، فمش فحصنا وجودها خارج الإعلان.`),
+        L(`The ad names ${companyClean}, but no website could be matched to it, so its existence outside the posting was not checked.`, `الإعلان بيذكر ${companyClean}، بس مفيش موقع اتطابق معاها، فمش فحصنا وجودها خارج الإعلان.`),
         null,
-        { ran: false });
+        { ran: false, byHand: L(`Search "${companyClean}" yourself and open its website or LinkedIn page; we could not match a website to the name.`, `دوّر على "${companyClean}" بنفسك وافتح موقعها أو صفحتها على لينكدإن؛ إحنا ما قدرناش نطابق موقع بالاسم.`) });
     }
   } else {
     add('company_site', 'info',
       L('Company website', 'موقع الشركة'),
       L('The posting does not name the employer ("Confidential Company" or nothing), so the company cannot be checked at all. Very common on Egyptian boards, but it is also how a harvesting ad hides.', 'الإعلان مش بيذكر اسم الشركة ("شركة سرية" أو مفيش)، فمش ممكن نفحص الشركة. ده شائع جدًا على المواقع المصرية، بس كمان ده اللي بيخلي إعلان جمع البيانات مخفي.'),
       null,
-      { ran: false });
+      { ran: false, byHand: L('The ad does not name the employer, so ask which company it is before you send anything, then search that name and open its website or LinkedIn page.', 'الإعلان مش بيذكر الشركة، فاسأل عن اسم الشركة قبل ما تبعت أي حاجة، وبعدين دوّر على الاسم وافتح موقعها أو صفحتها على لينكدإن.') });
   }
 
   /* --- how old is it ------------------------------------------------ */
@@ -871,7 +961,7 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
       { ran: analysisText.length > 0 });
   }
 
-  const onlyMessaging = (a.whatsapp || a.telegram || a.dmOnly) && !emails.length;
+  const onlyMessaging = (a.whatsapp || a.telegram || a.dmOnly) && !emails.length && !a.applyLinks.length;
   if (onlyMessaging) {
     add('contact_channel', 'bad',
       L('How to apply', 'طريقة التقديم'),
@@ -946,7 +1036,7 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
     contact_channel: L('Look at how the ad asks you to apply, and keep to that route.', 'بص الإعلان بيطلب منك تتواصل إزاي، والتزم بالطريق ده.'),
   };
   const gaps = material.filter((s) => !s.ran).map((s) => ({
-    id: s.id, label: s.label, byHand: BY_HAND[s.id] || null,
+    id: s.id, label: s.label, byHand: s.byHand || BY_HAND[s.id] || null,
   }));
 
   // The verdict is a function of what actually ran, never of what came back
@@ -1034,4 +1124,4 @@ function guessCompanyDomain(company, emails, postingUrl) {
     if (d && !isFreeMail(d)) return d;
   }
   return '';
-}
+    }
