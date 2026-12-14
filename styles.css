@@ -129,15 +129,17 @@ button, .as-button {
 .primary[disabled] { opacity: 0.55; cursor: default; }
 
 .ghost { background: var(--card); border-color: var(--line); color: var(--ink); }
-.ghost.small { padding: 7px 11px; min-height: 36px; font-size: 13px; }
+.ghost.small { padding: 10px 12px; min-height: 44px; font-size: 13px; }
 .as-button { display: inline-flex; align-items: center; justify-content: center; }
 
 .link {
   background: none;
   border: none;
   color: var(--accent);
+  display: inline-flex;
+  align-items: center;
   padding: 4px 0;
-  min-height: auto;
+  min-height: 44px;
   font-size: 14px;
   font-weight: 600;
   text-decoration: underline;
@@ -242,11 +244,11 @@ button, .as-button {
 .app-company { color: var(--ink-2); font-size: 14px; }
 .app-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--ink-3); }
 .app-actions { display: flex; gap: 8px; align-items: center; }
-.status-select { width: auto; padding: 6px 8px; min-height: 36px; font-size: 13px; border-radius: 9px; }
+.status-select { width: auto; padding: 8px 8px; min-height: 44px; font-size: 13px; border-radius: 9px; }
 .due { font-weight: 600; }
 .due.soon { color: var(--warn); }
 .due.over { color: var(--bad); }
-.icon-btn { background: none; border: none; color: var(--ink-3); font-size: 18px; padding: 4px 6px; min-height: 36px; }
+.icon-btn { background: none; border: none; color: var(--ink-3); font-size: 18px; padding: 4px 6px; min-height: 44px; min-width: 44px; }
 .icon-btn:hover { color: var(--bad); }
 
 .empty { color: var(--ink-3); font-size: 14px; text-align: center; padding: 26px 10px; }
@@ -344,7 +346,7 @@ textarea, input[type="text"], input[type="url"] {
 .example-flags { font-size: 13.5px; margin: 0 0 6px; color: var(--bad); }
 .example-unchecked { font-size: 13px; margin: 0 0 6px; color: var(--ink-3); }
 .example-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
-.primary.small { padding: 9px 14px; min-height: 38px; font-size: 14px; }
+.primary.small { padding: 10px 14px; min-height: 44px; font-size: 14px; }
 .example-detail { margin-top: 10px; }
 .example-odds { font-size: 13.5px; color: var(--ink-2); margin: 0 0 12px; }
 
