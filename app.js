@@ -2,9 +2,9 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797240299';
-import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797240299';
-import { EXAMPLE } from './example.js?v=1797240299';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797240372';
+import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797240372';
+import { EXAMPLE } from './example.js?v=1797240372';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -14,7 +14,7 @@ const STR = {
   en: {
     tabCheck: 'Check', tabTrack: 'Tracker', tabProfile: 'You',
     checkH1: 'Is this posting real?',
-    checkSub: 'Paste the link, or the text of the posting. You get what we could check, what we could not, and one honest line about your odds.',
+    checkSub: 'Paste a link or the text. You get what we could check, what we could not, and one honest line about your odds.',
     inputPlaceholder: 'https://wuzzuf.net/jobs/p/…  or paste the whole posting',
     tryExample: 'Try an example', clear: 'Clear',
     checkBtn: 'Check this posting',
@@ -81,7 +81,7 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
   ar: {
     tabCheck: 'افحص', tabTrack: 'متابعة', tabProfile: 'بياناتك',
     checkH1: 'الإعلان ده حقيقي؟',
-    checkSub: 'الصق اللينك أو نص الإعلان. هتعرف إيه اللي قدرنا نفحصه، وإيه اللي ما قدرناش، وسطر واحد صريح عن فرصك.',
+    checkSub: 'الصق لينك أو نص. هتعرف إيه اللي قدرنا نفحصه، وإيه اللي ما قدرناش، وسطر صريح عن فرصك.',
     inputPlaceholder: 'https://wuzzuf.net/jobs/p/… أو الصق الإعلان كله',
     tryExample: 'جرّب مثال', clear: 'مسح',
     checkBtn: 'افحص الإعلان',
