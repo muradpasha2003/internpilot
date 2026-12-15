@@ -401,6 +401,44 @@ const FEE_PATTERNS = [
 
 const NEGATED_FEE = /\b(?:no|never|without)\s+(?:any\s+)?(?:fee|fees|charge|payment)\b|بدون\s*(?:رسوم|مقابل)|مجان(?:ا|اً)/i;
 
+/* Money asked from the candidate without the word "fee" or "deposit": the
+   amount itself is the ask ("250 EGP to apply", "200 EGP at the interview").
+   A salary claim ("we pay 5000", "salary up to 15000 EGP") must never fire, so
+   the payment verb is checked against the words just before it. */
+const AR_DIGITS = (x) => x.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+
+export function moneyRequest(raw) {
+  const t = AR_DIGITS(raw || '');
+  const payVerb = /\b(pay|send|transfer|deposit|wire)\s+(?:us\s+|me\s+|to\s+us\s+)?(\d[\d,.]*)/gi;
+  let m;
+  while ((m = payVerb.exec(t))) {
+    const before = t.slice(Math.max(0, m.index - 28), m.index).toLowerCase();
+    if (/\b(we|we'll|we will|they|will|salary|earn|earns|paid)\b/.test(before)) continue;
+    return true;
+  }
+  if (/\b\d[\d,.]*\s*(?:egp|le|pounds?)\b[^.\n]{0,30}\b(?:to\s+apply|for\s+(?:the\s+)?(?:application|interview|training|registration)|at\s+the\s+interview|in\s+the\s+interview)\b/i.test(t)) return true;
+  if (/(?:ادفع|دفع|تحويل|حول)\s*(?:مبلغ\s*)?\d/.test(t)) return true;
+  if (/\d[\d,.]*\s*(?:جنيه|جنية|ج\.م)\s*(?:للتقديم|للتسجيل|للمقابلة|في\s*المقابلة|مقابل)/.test(t)) return true;
+  return false;
+}
+
+/* An identity document asked for before any contract. Sending a photo or copy
+   of an ID at application time is how identity details get harvested; being
+   asked to bring it in person is ordinary and must not fire. */
+const ID_DOC = /national\s*id|id\s*card|\bid\b|passport|البطاق[هة]|الرقم\s*القومي|جواز\s*السفر/i;
+const ID_SEND = /\b(?:photo|picture|image|copy|scan|send|attach|upload|email)\b|صور[هة]|كوبي|سكان|ارسل|ابعت/i;
+const ID_IN_PERSON = /\b(?:bring|in\s*person|first\s*day|on\s*arrival|at\s+the\s+office)\b|هات|معاك|اول\s*يوم|بشخصك/i;
+const CONTRACT_WORDS = /\b(?:contract|offer|signing|signed|after\s+(?:you\s+)?sign)\b|العقد|التعاقد|بعد\s*التوقيع|امضاء/i;
+
+export function idDocumentRequest(raw) {
+  const t = raw || '';
+  if (!ID_DOC.test(t)) return 'none';
+  if (CONTRACT_WORDS.test(t)) return 'after_contract';
+  if (ID_SEND.test(t)) return 'before_contract';
+  if (ID_IN_PERSON.test(t)) return 'in_person';
+  return 'mentioned';
+}
+
 const stripArabic = (x) => (x || '')
   .replace(/[\u064B-\u0652\u0670\u06D6-\u06ED]/g, '')
   .replace(/\u0640/g, '')
@@ -411,7 +449,7 @@ const stripArabic = (x) => (x || '')
 export function analyseText(text) {
   const t = stripArabic(text || '');
   const lower = t.toLowerCase();
-  const feeHit = FEE_PATTERNS.some((re) => re.test(t));
+  const feeHit = FEE_PATTERNS.some((re) => re.test(t)) || moneyRequest(t);
   const feeNegated = NEGATED_FEE.test(t);
   const whatsapp = /\bwhats\s?app\b|واتس|واتساب|wa\.me\//i.test(t);
   const telegram = /\btelegram\b|تلجرام|تليجرام|t\.me\//i.test(t);
@@ -992,6 +1030,20 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
       L('No fee mentioned in what we read. If anyone asks you to pay later, stop.', 'مفيش رسوم مذكورة في اللي قرأناه. لو حد طلب منك فلوس بعدين، قف.'),
       null,
       { ran: analysisText.length > 0 });
+  }
+
+  /* --- identity document before a contract -------------------------- */
+  const idAsk = idDocumentRequest(analysisText);
+  if (idAsk === 'before_contract') {
+    add('id_document', 'warn',
+      L('ID document asked for', 'صورة البطاقة مطلوبة'),
+      L('The ad asks you to send a photo or a copy of an identity document before any contract. A real employer can wait until you have an offer; sending it early is how identity details get collected.', 'الإعلان بيطلب منك تبعت صورة أو كوبي من البطاقة قبل أي تعاقد. صاحب العمل الحقيقي يقدر يستنى لحد ما يبقى فيه عرض، وإرسالها بدري هو اللي بيخلي بيانات الهوية تتجمع.'),
+      null);
+  } else if (idAsk !== 'none') {
+    add('id_document', 'info',
+      L('ID document asked for', 'صورة البطاقة مطلوبة'),
+      L('The ad mentions an identity document, but only to bring in person or after a contract. That is ordinary.', 'الإعلان بيذكر البطاقة، بس عشان تجيبها بنفسك أو بعد التعاقد. ده طبيعي.'),
+      null);
   }
 
   // On a chat platform the platform's own name is page chrome, not the ad's
