@@ -2,7 +2,7 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797314000';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797315000';
 import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797269939';
 import { EXAMPLE } from './example.js?v=1797310000';
 
@@ -292,6 +292,9 @@ async function runCheck() {
       resBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   } catch (err) {
+    // A check that throws is not a check that ran: count it separately so a
+    // break never looks like a success in the counters.
+    count('checkfail');
     lastResult = null;
     const box = document.getElementById('result');
     box.hidden = false;
