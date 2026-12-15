@@ -181,6 +181,12 @@ button, .as-button {
 .gap-list li { margin: 4px 0; }
 .gap-list strong { color: var(--ink); }
 
+/* The folded technical detail under a failed check: there for us, not the
+   answer the student is given. */
+.tech { margin-top: 10px; font-size: 13px; color: var(--ink-3); }
+.tech summary { cursor: pointer; }
+.tech { overflow-wrap: anywhere; }
+
 /* signals */
 .signals { list-style: none; margin: 0; padding: 0; }
 .signal { border-top: 1px solid var(--line); padding: 12px 0; }
