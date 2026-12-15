@@ -2,7 +2,7 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797315000';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797316000';
 import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797269939';
 import { EXAMPLE } from './example.js?v=1797310000';
 
@@ -27,6 +27,9 @@ const STR = {
     verdictUnreadable: 'We could not read enough of this posting to check it',
     verdictLow: 'Nothing suspicious in what we checked',
     verdictUnknown: 'Not enough to go on',
+    checkFailed: 'The check could not finish',
+    checkFailedBody: 'Something broke on our side while checking this posting, so nothing here was checked. Try another posting, or paste the text of this one instead.',
+    techDetail: 'Technical detail',
     highBody: 'A strong signal below says this is not a real job posting. Do not send your CV, your ID, or money.',
     unclearBody: 'Nothing proves it is fake, but at least one thing below does not add up. Verify the employer before you send anything.',
     thinBody: 'Some checks could not run on this one, so silence here means "unknown", not "safe". What did not run is listed below, with what you can check by hand.',
@@ -99,6 +102,9 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     verdictUnreadable: 'ما قدرناش نقرأ من الإعلان ده كفاية عشان نفحصه',
     verdictLow: 'مفيش حاجة مريبة في اللي فحصناه',
     verdictUnknown: 'مش كفاية نحكم',
+    checkFailed: 'الفحص ما قدرش يكمل',
+    checkFailedBody: 'حصلت مشكلة عندنا وإحنا بنفحص الإعلان ده، فمفيش حاجة اتفحصت. جرّب إعلان تاني، أو الصق نص الإعلان ده بدالها.',
+    techDetail: 'تفاصيل تقنية',
     highBody: 'فيه علامة قوية تحت بتقول إن ده مش إعلان وظيفة حقيقي. ما تبعتش السيرة الذاتية ولا البطاقة ولا فلوس.',
     unclearBody: 'مفيش دليل قاطع إنه وهمي، بس فيه حاجة تحت مش مظبوطة. اتأكد من الشركة قبل ما تبعت أي حاجة.',
     thinBody: 'فيه فحوصات ما اتنفذتش على الإعلان ده، فالسكوت هنا معناه "مش عارفين" مش "آمن". اللي ما اتنفذش مكتوب تحت، ومعاه اللي تقدر تتأكد منه بنفسك.',
@@ -300,9 +306,21 @@ async function runCheck() {
     box.hidden = false;
     box.innerHTML = '';
     const card = el('div', 'verdict unknown');
+    const detail = String(err && err.message ? err.message : err);
     card.appendChild(el('div', 'tag', t('verdictUnknown')));
-    card.appendChild(el('h2', '', t('verdictUnknown')));
-    card.appendChild(el('p', '', String(err && err.message ? err.message : err)));
+    card.appendChild(el('h2', '', t('checkFailed')));
+    card.appendChild(el('p', '', t('checkFailedBody')));
+    // The technical detail is kept for us, not shown as the answer: a student
+    // reading a stack-trace message has been told nothing. Folded away here,
+    // and in the console too.
+    const tech = document.createElement('details');
+    tech.className = 'tech';
+    const summary = document.createElement('summary');
+    summary.textContent = t('techDetail');
+    tech.appendChild(summary);
+    tech.appendChild(document.createTextNode(detail));
+    card.appendChild(tech);
+    console.error('InternPilot check failed:', detail);
     box.appendChild(card);
   } finally {
     stop();
