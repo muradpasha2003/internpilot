@@ -762,8 +762,13 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
   const phones = findPhones(analysisText);
   const a = analyseText(analysisText);
 
-  const company = (ld && ld.hiringOrganization && (ld.hiringOrganization.name || ld.hiringOrganization)) || guessCompany(analysisText, emails) || '';
+  const companyInAd = (ld && ld.hiringOrganization && (ld.hiringOrganization.name || ld.hiringOrganization)) || guessCompanyInText(analysisText) || '';
+  const company = companyInAd || guessCompanyFromEmail(emails) || '';
   const companyClean = typeof company === 'string' ? company.trim() : '';
+  // Did the posting itself say who is hiring? A name taken from the contact
+  // address is not the ad naming the employer, and the verdict must not read
+  // as if the company behind the ad was known when the ad never said.
+  const employerNamedInAd = Boolean(companyInAd);
 
   const datePosted = ld && ld.datePosted ? ld.datePosted : null;
   const validThrough = ld && ld.validThrough ? ld.validThrough : null;
@@ -926,6 +931,9 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
 
   /* --- company presence -------------------------------------------- */
   if (companyClean && !/confidential/i.test(companyClean)) {
+    const unnamed = !employerNamedInAd;
+    const UNNAMED_BY_HAND = L('The ad does not name the employer. Ask which company it is before you send anything, then search that name and open its website or LinkedIn page.',
+      'الإعلان مش بيذكر الشركة. اسأل عن اسم الشركة قبل ما تبعت أي حاجة، وبعدين دوّر على الاسم وافتح موقعها أو صفحتها على لينكدإن.');
     let companyDomainGuess = guessCompanyDomain(companyClean, emails, cleanUrl);
     let siteVia = '';
     if (!companyDomainGuess && board && postingDomain) {
@@ -943,23 +951,37 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
       if (site.ok) {
         const mentions = companyClean.split(/\s+/).filter((w) => w.length > 3)
           .some((w) => site.text.toLowerCase().includes(w.toLowerCase()));
-        add('company_site', mentions ? 'ok' : 'info',
+        add('company_site', unnamed ? 'info' : (mentions ? 'ok' : 'info'),
           L('Company website', 'موقع الشركة'),
-          L(`${companyDomainGuess} is live${mentions ? ' and mentions ' + companyClean : ''}${siteVia ? ` (website listed on the ${siteVia} company page)` : ''}.`,
-            `${companyDomainGuess} شغال${mentions ? ' وفيه ذكر لـ ' + companyClean : ''}${siteVia ? ` (الموقع مذكور في صفحة الشركة على ${siteVia})` : ''}.`),
-          { domain: companyDomainGuess, mentions, via: siteVia || null });
+          unnamed
+            ? L(`The ad does not name the employer; the contact email is on ${companyDomainGuess}. That site is live${mentions ? ' and mentions ' + companyClean : ' but does not mention the name'}, which is a lead, not a confirmation.`,
+                `الإعلان مش بيذكر الشركة؛ إيميل التواصل على ${companyDomainGuess}. الموقع شغال${mentions ? ' وفيه ذكر لـ ' + companyClean : ' بس مفيهوش ذكر للاسم'}، وده دليل مش تأكيد.`)
+            : L(`${companyDomainGuess} is live${mentions ? ' and mentions ' + companyClean : ''}${siteVia ? ` (website listed on the ${siteVia} company page)` : ''}.`,
+                `${companyDomainGuess} شغال${mentions ? ' وفيه ذكر لـ ' + companyClean : ''}${siteVia ? ` (الموقع مذكور في صفحة الشركة على ${siteVia})` : ''}.`),
+          { domain: companyDomainGuess, mentions, via: siteVia || null },
+          unnamed ? { ran: false, byHand: UNNAMED_BY_HAND } : {});
       } else {
+        // A site we could not load is a check that did not run, not a check
+        // that passed: the employer is unverified, and the headline must say
+        // so rather than call the posting clean on a page we never saw.
         add('company_site', ageYears !== null && ageYears > 3 ? 'info' : 'warn',
           L('Company website', 'موقع الشركة'),
-          L(`${companyDomainGuess} did not load (${site.error || 'no answer'}).`, `${companyDomainGuess} مش بيفتح (${site.error || 'مفيش رد'}).`),
-          { domain: companyDomainGuess, error: site.error });
+          unnamed
+            ? L(`The ad does not name the employer; the contact email is on ${companyDomainGuess}, and that site did not load (${site.error || 'no answer'}).`,
+                `الإعلان مش بيذكر الشركة؛ إيميل التواصل على ${companyDomainGuess}، والموقع ده مش بيفتح (${site.error || 'مفيش رد'}).`)
+            : L(`${companyDomainGuess} did not load (${site.error || 'no answer'}).`, `${companyDomainGuess} مش بيفتح (${site.error || 'مفيش رد'}).`),
+          { domain: companyDomainGuess, error: site.error },
+          { ran: false, byHand: unnamed ? UNNAMED_BY_HAND : L(`Open ${companyDomainGuess} yourself, or search the company name and look for its website or LinkedIn page; we could not load it.`, `افتح ${companyDomainGuess} بنفسك، أو دوّر على اسم الشركة وشوف موقعها أو صفحتها على لينكدإن؛ إحنا ما قدرناش نفتحه.`) });
       }
     } else {
       add('company_site', 'unknown',
         L('Company website', 'موقع الشركة'),
-        L(`The ad names ${companyClean}, but no website could be matched to it, so its existence outside the posting was not checked.`, `الإعلان بيذكر ${companyClean}، بس مفيش موقع اتطابق معاها، فمش فحصنا وجودها خارج الإعلان.`),
+        unnamed
+          ? L(`The ad does not name the employer; the contact email is on ${companyDomainGuess}, but no website could be matched to it.`,
+              `الإعلان مش بيذكر الشركة؛ إيميل التواصل على ${companyDomainGuess}، بس مفيش موقع اتطابق معاه.`)
+          : L(`The ad names ${companyClean}, but no website could be matched to it, so its existence outside the posting was not checked.`, `الإعلان بيذكر ${companyClean}، بس مفيش موقع اتطابق معاها، فمش فحصنا وجودها خارج الإعلان.`),
         null,
-        { ran: false, byHand: L(`Search "${companyClean}" yourself and open its website or LinkedIn page; we could not match a website to the name.`, `دوّر على "${companyClean}" بنفسك وافتح موقعها أو صفحتها على لينكدإن؛ إحنا ما قدرناش نطابق موقع بالاسم.`) });
+        { ran: false, byHand: unnamed ? UNNAMED_BY_HAND : L(`Search "${companyClean}" yourself and open its website or LinkedIn page; we could not match a website to the name.`, `دوّر على "${companyClean}" بنفسك وافتح موقعها أو صفحتها على لينكدإن؛ إحنا ما قدرناش نطابق موقع بالاسم.`) });
     }
   } else {
     add('company_site', 'info',
@@ -1207,11 +1229,21 @@ function guessTitle(text) {
 }
 
 function guessCompany(text, emails) {
+  return guessCompanyInText(text) || guessCompanyFromEmail(emails);
+}
+
+// A name the posting itself gives. Only this counts as the ad naming the
+// employer; a domain taken from a contact address is a lead, not a name.
+function guessCompanyInText(text) {
   const cleaned = (text || '').replace(/confidential\s+(company|employer)/gi, ' ');
   const m = cleaned.match(/(?:company|الشركة|employer)\s*[:\-]\s*([A-Za-z0-9\u0600-\u06FF][^\n,.]{2,60})/i);
   if (m) return m[1].trim();
   const at = cleaned.match(/\bat\s+([A-Z][A-Za-z0-9&.\- ]{2,40}?)(?:\s*[-–|,(]|$)/);
   if (at) return at[1].trim();
+  return '';
+}
+
+function guessCompanyFromEmail(emails) {
   if (emails.length && !isFreeMail(emails[0].split('@')[1])) {
     return registrableDomain(emails[0].split('@')[1]).split('.')[0];
   }
