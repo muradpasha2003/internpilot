@@ -2,9 +2,9 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797317000';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797416000';
 import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797269939';
-import { EXAMPLE } from './example.js?v=1797310000';
+import { EXAMPLE } from './example.js?v=1797416000';
 
 /* ------------------------------------------------------------------ */
 /* language                                                            */
@@ -24,6 +24,7 @@ const STR = {
     verdictHigh: 'This looks like a harvesting ad',
     verdictUnclear: 'Treat this one with care',
     verdictThin: 'We could not check enough of this posting to call it safe',
+    verdictThinCompany: 'We could not check who is hiring here',
     verdictUnreadable: 'We could not read enough of this posting to check it',
     verdictLow: 'Nothing suspicious in what we checked',
     verdictUnknown: 'Not enough to go on',
@@ -99,6 +100,7 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     verdictHigh: 'ده شكله إعلان بيجمع سير ذاتية',
     verdictUnclear: 'خد بالك من الإعلان ده',
     verdictThin: 'ما قدرناش نفحص من الإعلان ده كفاية عشان نقول إنه آمن',
+    verdictThinCompany: 'ما قدرناش نتأكد مين الشركة اللي بتوظف هنا',
     verdictUnreadable: 'ما قدرناش نقرأ من الإعلان ده كفاية عشان نفحصه',
     verdictLow: 'مفيش حاجة مريبة في اللي فحصناه',
     verdictUnknown: 'مش كفاية نحكم',
@@ -366,21 +368,34 @@ function renderExample() {
   top.appendChild(el('span', 'example-note', t('exampleNote').replace('{date}', niceDate)));
   box.appendChild(top);
 
-  const verdictKey = { high: 'verdictHigh', unclear: 'verdictUnclear', thin: 'verdictThin', low: 'verdictLow', unknown: 'verdictUnknown' }[r.verdict];
+  const verdictKey = { high: 'verdictHigh', unclear: 'verdictUnclear', thin: 'verdictThin', low: 'verdictLow', unreadable: 'verdictUnreadable', unknown: 'verdictUnknown' }[r.verdict];
   box.appendChild(el('h2', 'example-verdict', t(verdictKey)));
 
   const bad = r.signals.filter((s) => s.status === 'bad');
-  const unknown = r.signals.filter((s) => s.status === 'unknown');
+  // Everything the checks could not do, said out loud: the stored gaps first,
+  // then any row left unknown. A row that reads as a Note can still be a check
+  // that never ran (an employer we could not identify, a site we could not
+  // load), and leaving it off this line would let the card over-claim.
+  const unchecked = [];
+  const seenGap = new Set();
+  for (const g of (r.gaps || [])) {
+    const name = pick(g.label);
+    if (name && !seenGap.has(name)) { seenGap.add(name); unchecked.push(name); }
+  }
+  for (const s of r.signals.filter((x) => x.status === 'unknown' || x.ran === false)) {
+    const name = pick(s.label);
+    if (name && !seenGap.has(name)) { seenGap.add(name); unchecked.push(name); }
+  }
   if (bad.length) {
     const line = el('p', 'example-flags');
     line.appendChild(el('strong', '', t('exampleFlags') + ' '));
     line.appendChild(document.createTextNode(bad.map((s) => pick(s.label)).join(' · ')));
     box.appendChild(line);
   }
-  if (unknown.length) {
+  if (unchecked.length) {
     const line = el('p', 'example-unchecked');
     line.appendChild(el('strong', '', t('exampleUnchecked') + ' '));
-    line.appendChild(document.createTextNode(unknown.map((s) => pick(s.label)).join(' · ')));
+    line.appendChild(document.createTextNode(unchecked.join(' · ')));
     box.appendChild(line);
   }
   if (r.odds) {
@@ -448,7 +463,11 @@ function renderResult(r, keepScroll) {
     low: ['verdictLow', 'lowBody', 'ok'],
     unknown: ['verdictUnknown', 'unknownBody', 'unknown'],
   };
-  const [headKey, bodyKey] = verdictMap[r.verdict] || verdictMap.unknown;
+  let [headKey, bodyKey] = verdictMap[r.verdict] || verdictMap.unknown;
+  // A "could not check enough" headline that names the one missing check is
+  // harder to misread as a pass than a generic one.
+  const soleGap = (r.gaps && r.gaps.length === 1) ? r.gaps[0].id : '';
+  if (r.verdict === 'thin' && soleGap === 'company_site') headKey = 'verdictThinCompany';
   const firedBad = r.signals.some((s) => s.status === 'bad');
   const v = el('div', 'verdict ' + r.verdict);
   v.appendChild(el('div', 'tag', t('checkedAt')));
