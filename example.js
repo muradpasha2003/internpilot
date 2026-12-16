@@ -5,7 +5,7 @@
  * `checkedAt` so nobody mistakes it for a live result.
  */
 export const EXAMPLE = {
-  "checkedAt": "2026-12-15",
+  "checkedAt": "2026-12-16",
   "text": "Summer Internship Opportunity — Cairo\nWe are hiring interns now for a big company. No experience needed.\nSalary up to 15000 EGP per month.\nTo apply send your CV to hr.internships.egypt@gmail.com\nRegistration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678",
   "profileLabel": {
     "en": "sample profile: 3rd year, Data Science, Python/SQL/Excel, 3 months experience",
