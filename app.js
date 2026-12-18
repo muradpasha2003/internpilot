@@ -14,8 +14,12 @@ const STR = {
   en: {
     tabCheck: 'Check', tabTrack: 'Tracker', tabProfile: 'You',
     checkH1: 'Is this posting real?',
-    checkSub: 'Paste a link or the text. You get what we could check, what we could not, and one honest line about your odds.',
-    inputPlaceholder: 'https://wuzzuf.net/jobs/p/…  or paste the whole posting',
+    checkSub: 'Paste the posting you got: a link, or the text as it reached you on WhatsApp or Facebook. You get what we checked, what we could not, and one honest line about your odds.',
+    inputPlaceholder: 'Paste the posting link, or the text as it reached you on WhatsApp or Facebook',
+    inputHint: 'Got a screenshot? Copy the text out of it and paste that; we cannot read images yet.',
+    inputImage: 'That was an image, and we cannot read images yet. Copy the text out of it and paste that instead.',
+    exampleToggle: 'See what a result looks like on a sample posting',
+    exampleHide: 'Hide the example',
     tryExample: 'Try an example', clear: 'Clear',
     checkBtn: 'Check this posting',
     progRead: 'Reading the posting…', progDomain: 'Checking the domain…',
@@ -43,8 +47,8 @@ const STR = {
     counts: '{done} of {total} checks ran',
     checksTitle: 'What we checked',
     oddsTitle: 'Your odds, honestly',
-    oddsNeedProfile: 'Add your profile (30 seconds) and this becomes a real read instead of a guess.',
-    goProfile: 'Fill in your profile',
+    oddsNeedProfile: 'Optional: the result above stands without it. Your profile only turns the odds line into a number.',
+    goProfile: 'Add your profile (optional)',
     oddsIfReal: 'If this posting were real:',
     oddsGood: 'Good fit', oddsPlausible: 'Plausible', oddsStretch: 'A stretch', oddsLongshot: 'Long shot', oddsUnknown: 'Not enough to say',
     saveToTracker: 'Save to tracker', savedToTracker: 'Saved to your tracker',
@@ -90,8 +94,12 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
   ar: {
     tabCheck: 'افحص', tabTrack: 'متابعة', tabProfile: 'بياناتك',
     checkH1: 'الإعلان ده حقيقي؟',
-    checkSub: 'الصق لينك أو نص. هتعرف إيه اللي قدرنا نفحصه، وإيه اللي ما قدرناش، وسطر صريح عن فرصك.',
-    inputPlaceholder: 'https://wuzzuf.net/jobs/p/… أو الصق الإعلان كله',
+    checkSub: 'الصق الإعلان اللي وصلك: لينك، أو النص زي ما جالك على واتساب أو فيسبوك. هتعرف إيه اللي فحصناه، وإيه اللي ما قدرناش، وسطر صريح عن فرصك.',
+    inputPlaceholder: 'الصق لينك الإعلان، أو النص زي ما وصلتك على واتساب أو فيسبوك',
+    inputHint: 'وصلتك صورة سكرين شوت؟ انسخ النص منها والصقه؛ إحنا لسه مش بنقرا الصور.',
+    inputImage: 'اللي لصقته صورة، وإحنا لسه مش بنقرا الصور. انسخ النص منها والصقه.',
+    exampleToggle: 'شوف شكل النتيجة على إعلان نموذجي',
+    exampleHide: 'اخفي المثال',
     tryExample: 'جرّب مثال', clear: 'مسح',
     checkBtn: 'افحص الإعلان',
     progRead: 'بنقرأ الإعلان…', progDomain: 'بنفحص الدومين…',
@@ -119,8 +127,8 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     counts: '{done} من {total} فحص اتنفذ',
     checksTitle: 'اللي فحصناه',
     oddsTitle: 'فرصك، بصراحة',
-    oddsNeedProfile: 'اكتب بياناتك (٣٠ ثانية) والكلام يبقى قراءة حقيقية مش تخمين.',
-    goProfile: 'اكتب بياناتك',
+    oddsNeedProfile: 'اختياري: النتيجة اللي فوق كاملة من غيره. بياناتك بس بتحوّل سطر الفرص لرقم.',
+    goProfile: 'اكتب بياناتك (اختياري)',
     oddsIfReal: 'لو الإعلان ده حقيقي:',
     oddsGood: 'مناسب', oddsPlausible: 'معقول', oddsStretch: 'صعب شوية', oddsLongshot: 'فرصة ضعيفة', oddsUnknown: 'مش كفاية نحكم',
     saveToTracker: 'احفظ في المتابعة', savedToTracker: 'اتحفظ في المتابعة',
@@ -166,6 +174,9 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
 };
 
 let lang = 'en';
+// The example is a line until the visitor asks for it: the first screen is
+// for the posting in their hand, not for somebody else's verdict.
+let exampleOpen = false;
 const t = (k) => (STR[lang] && STR[lang][k]) || STR.en[k] || k;
 
 function applyLang() {
@@ -182,11 +193,9 @@ function applyLang() {
   });
   renderApps();
   if (lastResult) renderResult(lastResult, true);
-  // The example card is built from its own render function, so switching
-  // language has to rebuild it or an Arabic reader keeps an English card at
-  // the top of the page. Only when it is visible: after a check it is hidden.
-  const exampleCard = document.getElementById('exampleCard');
-  if (exampleCard && !exampleCard.hidden) renderExample();
+  // The example card is built by hand, so language and open/closed state both
+  // go through syncExample().
+  syncExample();
 }
 
 /* ------------------------------------------------------------------ */
@@ -288,8 +297,10 @@ async function runCheck() {
       searchEndpoint: SEARCH_ENDPOINT,
     });
     lastResult = result;
-    const ex = document.getElementById('exampleCard');
-    if (ex) ex.hidden = true;
+    exampleOpen = false;
+    const wrap = document.getElementById('exampleWrap');
+    if (wrap) wrap.hidden = true;
+    syncExample();
     count('check');
     renderResult(result);
     // On a phone the result lands below the fold, so bring it up: the student
@@ -331,14 +342,37 @@ async function runCheck() {
 }
 
 document.getElementById('checkBtn').addEventListener('click', runCheck);
-document.getElementById('exampleBtn').addEventListener('click', () => {
-  document.getElementById('input').value = t('exampleText');
-  document.getElementById('input').focus();
+document.getElementById('exampleToggle').addEventListener('click', () => {
+  exampleOpen = !exampleOpen;
+  syncExample();
+  if (exampleOpen) {
+    const card = document.getElementById('exampleCard');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+});
+
+// A pasted screenshot cannot be read yet. Say so instead of silently dropping
+// the paste, which is what a student holding a WhatsApp image will try first.
+document.getElementById('input').addEventListener('paste', (e) => {
+  const items = (e.clipboardData && e.clipboardData.items) || [];
+  const hasImage = Array.from(items).some((it) => it.type && it.type.indexOf('image/') === 0);
+  if (!hasImage) return;
+  e.preventDefault();
+  const hint = document.getElementById('inputHint');
+  if (hint) hint.textContent = t('inputImage');
+});
+document.getElementById('input').addEventListener('input', () => {
+  const hint = document.getElementById('inputHint');
+  if (hint && hint.textContent !== t('inputHint')) hint.textContent = t('inputHint');
 });
 document.getElementById('clearBtn').addEventListener('click', () => {
   document.getElementById('input').value = '';
   document.getElementById('result').hidden = true;
   lastResult = null;
+  exampleOpen = false;
+  const wrap = document.getElementById('exampleWrap');
+  if (wrap) wrap.hidden = false;
+  syncExample();
 });
 
 /* ------------------------------------------------------------------ */
@@ -353,6 +387,16 @@ function el(tag, cls, text) {
 }
 
 const pick = (obj) => (obj && (obj[lang] || obj.en)) || '';
+
+function syncExample() {
+  const toggle = document.getElementById('exampleToggle');
+  const card = document.getElementById('exampleCard');
+  if (!toggle || !card) return;
+  toggle.textContent = t(exampleOpen ? 'exampleHide' : 'exampleToggle');
+  toggle.setAttribute('aria-expanded', exampleOpen ? 'true' : 'false');
+  if (exampleOpen) renderExample();
+  else { card.hidden = true; card.innerHTML = ''; }
+}
 
 function renderExample() {
   const box = document.getElementById('exampleCard');
@@ -834,10 +878,12 @@ document.getElementById('langBtn').addEventListener('click', () => {
   applyLang();
 });
 
-lang = load(KEY.lang, 'en') === 'ar' ? 'ar' : 'en';
+// Arabic is the default for this audience; English is one tap away and the
+// choice is remembered.
+lang = load(KEY.lang, 'ar') === 'en' ? 'en' : 'ar';
 count('load');
 fillProfileForm();
 renderApps();
 applyLang();
-renderExample();
+syncExample();
 
