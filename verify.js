@@ -725,7 +725,10 @@ const yearsBetween = (later, iso) => {
  *   input: { url?, text? }  — either, or both
  *   profile: { year, major, skills[], experienceMonths, english }
  */
-export async function checkPosting({ url = '', text = '', profile = null, now = new Date(), searchEndpoint = '' } = {}) {
+export async function checkPosting({ url = '', text = '', profile = null, now = new Date(), searchEndpoint = '', onStage = null } = {}) {
+  // onStage(key) fires when a check actually starts, never on a timer: the
+  // progress line may only name work that is really happening.
+  const stage = (key) => { if (typeof onStage === 'function') { try { onStage(key); } catch (e) { /* never let the UI break a check */ } } };
   const cleanUrl = url && /^https?:\/\//i.test(url.trim()) ? url.trim() : (findUrls(text)[0] || '');
   let body = (text || '').trim();
   const signals = [];
@@ -742,7 +745,7 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
 
   /* --- read the page ------------------------------------------------ */
   let page = { ok: false, text: '', ld: null, source: null, error: null };
-  if (cleanUrl) page = await readPostingPage(cleanUrl);
+  if (cleanUrl) { stage('progRead'); page = await readPostingPage(cleanUrl); }
 
   const pageText = page.ok ? page.text : '';
   const ld = page.ld || null;
@@ -812,6 +815,7 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
   /* --- the domain behind the posting -------------------------------- */
   let postingRdap = null;
   if (postingDomain) {
+    stage('progDomain');
     postingRdap = await rdapLookup(postingDomain);
     const ageYears = postingRdap.created ? yearsBetween(now, postingRdap.created) : null;
     if (postingRdap.registered === false) {
@@ -873,6 +877,7 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
         L(`The contact is ${emails[0]}, a free mailbox. Real employers hiring for a role usually write from a company address.`, `التواصل على ${emails[0]}، إيميل مجاني. الشركات اللي بتوظف عادة بتبعت من إيميل الشركة.`),
         { email: emails[0] });
     } else {
+      stage('progMail');
       const emailMx = await dnsLookup(emailDomain, 'MX');
       const emailRdap = await rdapLookup(emailDomain);
       const emailAge = emailRdap.created ? yearsBetween(now, emailRdap.created) : null;
@@ -945,6 +950,7 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
       }
     }
     if (companyDomainGuess) {
+      stage('progCompany');
       const site = await readPostingPage('https://' + companyDomainGuess, 15000);
       const companyRdap = await rdapLookup(companyDomainGuess);
       const ageYears = companyRdap.created ? yearsBetween(now, companyRdap.created) : null;
@@ -996,6 +1002,7 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
   const ageFromPosting = a.ageDays;
   let firstSeen = null;
   if (cleanUrl) {
+    stage('progArchive');
     const wb = await waybackFirstSeen(cleanUrl);
     if (wb.ok && wb.firstSeen) firstSeen = wb.firstSeen;
   }
@@ -1126,6 +1133,7 @@ export async function checkPosting({ url = '', text = '', profile = null, now = 
     { material: false });
 
   /* --- score -------------------------------------------------------- */
+  stage('progScore');
   const weights = { bad: 3, warn: 1.25, ok: -0.75, info: 0, unknown: 0 };
   let risk = 0;
   for (const s of signals) risk += weights[s.status] || 0;
