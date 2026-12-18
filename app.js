@@ -2,7 +2,7 @@
  * InternPilot — UI, storage, tracker.
  * No framework, no build step. Everything is stored in this browser.
  */
-import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797416000';
+import { checkPosting, computeOdds, searchDuplicates, duplicateSignal } from './verify.js?v=1797503000';
 import { SEARCH_ENDPOINT, STATS_ENDPOINT } from './config.js?v=1797269939';
 import { EXAMPLE } from './example.js?v=1797416000';
 
@@ -22,8 +22,10 @@ const STR = {
     exampleHide: 'Hide the example',
     tryExample: 'Try an example', clear: 'Clear',
     checkBtn: 'Check this posting',
+    progStart: 'Checking this posting…',
     progRead: 'Reading the posting…', progDomain: 'Checking the domain…',
-    progMail: 'Checking the contact email…', progArchive: 'Checking the archive…',
+    progMail: 'Checking the contact email…', progCompany: 'Looking at the company website…',
+    progArchive: 'Checking the archive…',
     progScore: 'Putting it together…',
     verdictHigh: 'This looks like a harvesting ad',
     verdictUnclear: 'Treat this one with care',
@@ -102,8 +104,10 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
     exampleHide: 'اخفي المثال',
     tryExample: 'جرّب مثال', clear: 'مسح',
     checkBtn: 'افحص الإعلان',
+    progStart: 'بنفحص الإعلان…',
     progRead: 'بنقرأ الإعلان…', progDomain: 'بنفحص الدومين…',
-    progMail: 'بنفحص إيميل التواصل…', progArchive: 'بنفحص الأرشيف…',
+    progMail: 'بنفحص إيميل التواصل…', progCompany: 'بنبص على موقع الشركة…',
+    progArchive: 'بنبص على الأرشيف…',
     progScore: 'بنجمع النتيجة…',
     verdictHigh: 'ده شكله إعلان بيجمع سير ذاتية',
     verdictUnclear: 'خد بالك من الإعلان ده',
@@ -264,19 +268,17 @@ document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () 
 /* check flow                                                          */
 /* ------------------------------------------------------------------ */
 
-const PROGRESS = ['progRead', 'progDomain', 'progMail', 'progArchive', 'progScore'];
-
+// The wait shows what is being checked while it is checked: verify.js calls
+// setStage() when a check actually starts, so a skipped check never appears.
 function startProgress() {
   const box = document.getElementById('progress');
   const label = document.getElementById('progressText');
   box.hidden = false;
-  let i = 0;
-  label.textContent = t(PROGRESS[0]);
-  const id = setInterval(() => {
-    i = Math.min(i + 1, PROGRESS.length - 1);
-    label.textContent = t(PROGRESS[i]);
-  }, 2600);
-  return () => { clearInterval(id); box.hidden = true; };
+  label.textContent = t('progStart');
+  return {
+    setStage: (key) => { if (key && STR[lang][key]) label.textContent = t(key); },
+    stop: () => { box.hidden = true; },
+  };
 }
 
 async function runCheck() {
@@ -286,7 +288,11 @@ async function runCheck() {
   const btn = document.getElementById('checkBtn');
   btn.disabled = true;
   document.getElementById('result').hidden = true;
-  const stop = startProgress();
+  const prog = startProgress();
+  // The example line goes away for the duration of the check, so the progress
+  // and then the result sit directly under the button.
+  const exampleWrap = document.getElementById('exampleWrap');
+  if (exampleWrap) exampleWrap.hidden = true;
 
   try {
     const isUrl = /^https?:\/\/\S+$/i.test(raw);
@@ -295,6 +301,7 @@ async function runCheck() {
       text: isUrl ? '' : raw,
       profile,
       searchEndpoint: SEARCH_ENDPOINT,
+      onStage: prog.setStage,
     });
     lastResult = result;
     exampleOpen = false;
@@ -336,7 +343,7 @@ async function runCheck() {
     console.error('InternPilot check failed:', detail);
     box.appendChild(card);
   } finally {
-    stop();
+    prog.stop();
     btn.disabled = false;
   }
 }
