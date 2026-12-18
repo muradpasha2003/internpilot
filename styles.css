@@ -112,6 +112,29 @@ textarea { resize: vertical; min-height: 96px; line-height: 1.45; }
 textarea:focus, input:focus, select:focus { outline: 2px solid rgba(15,118,110,0.35); outline-offset: 1px; border-color: var(--accent); }
 
 .field-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.field-hint { margin: 7px 2px 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-3); unicode-bidi: plaintext; }
+
+/* The example is a line until asked for: the first screen belongs to the
+   posting in the visitor's hand. */
+.example-toggle {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.example-toggle:hover, .example-toggle:focus-visible { border-color: var(--accent); color: var(--ink); }
+#exampleWrap .example { margin-top: 10px; }
 
 button, .as-button {
   font: inherit;
