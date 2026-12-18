@@ -172,7 +172,17 @@ button, .as-button {
 }
 .link.muted { color: var(--ink-3); }
 
-.progress { display: flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: 14px; margin: 14px 2px; }
+.progress { display: flex; align-items: flex-start; gap: 10px; color: var(--ink-2); font-size: 14px; margin: 14px 2px 4px; }
+.progress-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+#progressText { unicode-bidi: plaintext; }
+.progress-bar { position: relative; height: 3px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.progress-bar > span { position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: 999px; background: var(--accent); animation: ip-slide 1.15s ease-in-out infinite; }
+@keyframes ip-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+html[dir='rtl'] .progress-bar > span { animation-direction: reverse; }
+@media (prefers-reduced-motion: reduce) {
+  .progress-bar > span { animation-duration: 2.6s; }
+  .spinner { animation-duration: 1.8s; }
+}
 .spinner {
   width: 16px; height: 16px; border-radius: 50%;
   border: 2px solid var(--line); border-top-color: var(--accent);
