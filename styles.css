@@ -161,8 +161,10 @@ button, .as-button {
   color: var(--accent);
   display: inline-flex;
   align-items: center;
-  padding: 4px 0;
+  justify-content: center;
+  padding: 4px 6px;
   min-height: 44px;
+  min-width: 44px;
   font-size: 14px;
   font-weight: 600;
   text-decoration: underline;
