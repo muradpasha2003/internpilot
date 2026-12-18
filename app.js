@@ -14,7 +14,7 @@ const STR = {
   en: {
     tabCheck: 'Check', tabTrack: 'Tracker', tabProfile: 'You',
     checkH1: 'Is this posting real?',
-    checkSub: 'Paste the posting you got: a link, or the text as it reached you on WhatsApp or Facebook. You get what we checked, what we could not, and one honest line about your odds.',
+    checkSub: 'Paste the posting you got: a link, or the text from WhatsApp or Facebook. We tell you whether anything looks suspicious, what we could check and what we could not.',
     inputPlaceholder: 'Paste the posting link, or the text as it reached you on WhatsApp or Facebook',
     inputHint: 'Got a screenshot? Copy the text out of it and paste that; we cannot read images yet.',
     inputImage: 'That was an image, and we cannot read images yet. Copy the text out of it and paste that instead.',
@@ -94,7 +94,7 @@ Registration fee 100 EGP. Limited seats, apply now on WhatsApp 01012345678`,
   ar: {
     tabCheck: 'افحص', tabTrack: 'متابعة', tabProfile: 'بياناتك',
     checkH1: 'الإعلان ده حقيقي؟',
-    checkSub: 'الصق الإعلان اللي وصلك: لينك، أو النص زي ما جالك على واتساب أو فيسبوك. هتعرف إيه اللي فحصناه، وإيه اللي ما قدرناش، وسطر صريح عن فرصك.',
+    checkSub: 'الصق الإعلان اللي وصلك: لينك، أو النص من واتساب أو فيسبوك. هنقولك فيه حاجة مريبة ولا لأ، وإيه اللي قدرنا نفحصه وإيه اللي ما قدرناش.',
     inputPlaceholder: 'الصق لينك الإعلان، أو النص زي ما وصلتك على واتساب أو فيسبوك',
     inputHint: 'وصلتك صورة سكرين شوت؟ انسخ النص منها والصقه؛ إحنا لسه مش بنقرا الصور.',
     inputImage: 'اللي لصقته صورة، وإحنا لسه مش بنقرا الصور. انسخ النص منها والصقه.',
