@@ -32,6 +32,7 @@ Check an internship posting before you send your CV. Built for Egyptian students
 
 - `index.html`, `styles.css`, `app.js` — UI, storage, tracker
 - `verify.js` — the verification engine (no dependencies; runs in the browser and in Node)
+- `worker.js` — the Cloudflare Worker behind the duplicate search and the anonymous counters, kept here as the source of what is deployed. It is deployed by hand from the Cloudflare dashboard, not by CI, so the dashboard copy is the one that runs; its bindings (search key, stats KV namespace, stats token) are set there and not in the file.
 - `tests/run.mjs` — runs the engine against real sources and sample postings
 
 ## Run locally
