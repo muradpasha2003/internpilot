@@ -310,6 +310,7 @@ async function runCheck() {
     syncExample();
     count('check');
     renderResult(result);
+    count('result');
     // On a phone the result lands below the fold, so bring it up: the student
     // just pressed the button and should see the verdict. scroll-margin-top on
     // #result keeps the headline clear of the sticky tab bar.
@@ -348,7 +349,20 @@ async function runCheck() {
   }
 }
 
-document.getElementById('checkBtn').addEventListener('click', runCheck);
+// The three funnel steps are counted where they happen, so drop-off is
+// measured rather than guessed: reaching the input, pressing check, being
+// shown a result. Each step counts once per browser in the stats worker.
+let inputReached = false;
+document.getElementById('input').addEventListener('focus', () => {
+  if (inputReached) return;
+  inputReached = true;
+  count('focus');
+});
+
+document.getElementById('checkBtn').addEventListener('click', () => {
+  count('click');
+  runCheck();
+});
 document.getElementById('exampleToggle').addEventListener('click', () => {
   exampleOpen = !exampleOpen;
   syncExample();
