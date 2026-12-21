@@ -1,0 +1,11 @@
+{
+  "name": "internpilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Check an internship posting before you send your CV.",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/offline.mjs",
+    "test:live": "node tests/run.mjs"
+  }
+}
