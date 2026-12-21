@@ -5,11 +5,12 @@
  * Cloudflare Worker, which keeps the search key as an encrypted secret.
  *
  *   SEARCH_ENDPOINT  GET  ?q=<phrase>  ->  { results: [{ url, title, snippet }] }
- *   STATS_ENDPOINT   POST { t: 'load' | 'focus' | 'click' | 'result' | 'check' | 'checkfail', vid: '<random id>' }
+ *   STATS_ENDPOINT   POST { t: 'load' | 'focus' | 'click' | 'example' | 'result' | 'check' | 'checkfail', vid: '<random id>' }
  *
  * The stats endpoint counts page loads, checks run and returning browsers with
  * an anonymous random id kept in the browser, plus the three funnel steps
- * (focus on the input, click on check, a result shown). No IP address, no
+ * (focus on the input, click on check, a result shown) and `example`, which is
+ * a visitor opening the worked example rather than running a check. No IP address, no
  * device details and no posting content is stored. Counts live in Workers KV
  * and nowhere else.
  */
