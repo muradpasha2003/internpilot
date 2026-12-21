@@ -363,16 +363,10 @@ document.getElementById('checkBtn').addEventListener('click', () => {
   count('click');
   runCheck();
 });
-// Opening the worked example is its own event: a visitor who arrived with
-// nothing to paste got the product to show them a verdict. It is counted as
-// `example`, never as a check or a result, so a sample can never make the
-// funnel read like somebody ran a real one.
-let exampleCounted = false;
 document.getElementById('exampleToggle').addEventListener('click', () => {
   exampleOpen = !exampleOpen;
   syncExample();
   if (exampleOpen) {
-    if (!exampleCounted) { exampleCounted = true; count('example'); }
     const card = document.getElementById('exampleCard');
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }

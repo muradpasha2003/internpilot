@@ -15,7 +15,7 @@
  *
  * Routes:
  *   GET  /search?q=<phrase>        -> { results: [{ url, title, snippet }] }
- *   POST /hit  { t: "load"|"focus"|"click"|"example"|"result"|"check"|"checkfail", vid: "<random id from the browser>" }
+ *   POST /hit  { t: "load"|"focus"|"click"|"result"|"check"|"checkfail", vid: "<random id from the browser>" }
  *   GET  /stats/<token>            -> counters (JSON with ?format=json)
  *
  * Counters are anonymous: a random id the browser makes for itself, no IP,
@@ -24,11 +24,6 @@
  * focus, click and result are the three funnel steps: the visitor reached the
  * input, they pressed check, they were shown a result. Each counts once per
  * browser, so they read against `visitors` instead of piling up on reloads.
- *
- * example is the visitor opening the worked example on the page: a stored
- * verdict, shown without them pasting anything. It has its own counter and is
- * deliberately not a `check` or a `result`, so a page that shows a sample can
- * never look like somebody ran a real check. It also counts once per browser.
  *
  * Every counter is its own key (a:<kind> for the total, d:<day>:<kind> for the
  * day). One shared JSON blob lost increments whenever two events arrived close
@@ -43,9 +38,9 @@ const CORS = {
   'Content-Type': 'application/json; charset=utf-8',
 };
 
-const KINDS = ['load', 'focus', 'click', 'example', 'result', 'check', 'checkfail'];
-const STEP_FLAG = { focus: 'f', click: 'c', example: 'x', result: 'r' };
-const COUNTERS = ['load', 'focus', 'click', 'example', 'result', 'check', 'checkfail'];
+const KINDS = ['load', 'focus', 'click', 'result', 'check', 'checkfail'];
+const STEP_FLAG = { focus: 'f', click: 'c', result: 'r' };
+const COUNTERS = ['load', 'focus', 'click', 'result', 'check', 'checkfail'];
 
 const today = () => new Date().toISOString().slice(0, 10);
 const num = async (env, key) => parseInt((await env.STATS.get(key)) || '0', 10) || 0;
@@ -98,7 +93,7 @@ async function migrate(env) {
   if (await env.STATS.get('m:v3')) return;
   const t = await env.STATS.get('totals', 'json');
   if (t) {
-    const map = { load: 'loads', check: 'checks', checkfail: 'checkfails', focus: 'focus', click: 'clicks', example: 'examples', result: 'results' };
+    const map = { load: 'loads', check: 'checks', checkfail: 'checkfails', focus: 'focus', click: 'clicks', result: 'results' };
     for (const k of COUNTERS) {
       const v = t[map[k]] || 0;
       if (v) await env.STATS.put('a:' + k, String(v));
@@ -145,7 +140,7 @@ async function hit(request, env) {
 
     if (key) {
       if (!seen) {
-        const rec = { first: day, last: day, days: 1, loads: 0, checks: 0, f: 0, c: 0, x: 0, r: 0 };
+        const rec = { first: day, last: day, days: 1, loads: 0, checks: 0, f: 0, c: 0, r: 0 };
         if (kind === 'load') rec.loads = 1;
         if (kind === 'check') rec.checks = 1;
         if (flag && counts) rec[flag] = 1;
@@ -206,7 +201,7 @@ async function stats(url, env) {
       const page = await env.STATS.list({ prefix: 'v:', cursor });
       for (const k of page.keys) {
         const v = await env.STATS.get(k.name, 'json');
-        if (v) list.push({ id: k.name.slice(2, 8), first: v.first, last: v.last, days: v.days, loads: v.loads || 0, checks: v.checks || 0, focus: v.f || 0, click: v.c || 0, example: v.x || 0, result: v.r || 0 });
+        if (v) list.push({ id: k.name.slice(2, 8), first: v.first, last: v.last, days: v.days, loads: v.loads || 0, checks: v.checks || 0, focus: v.f || 0, click: v.c || 0, result: v.r || 0 });
       }
       cursor = page.list_complete ? null : page.cursor;
     } while (cursor);
@@ -223,7 +218,6 @@ async function stats(url, env) {
     checkfails: all.checkfail,
     focus: all.focus,
     clicks: all.click,
-    examples: all.example,
     results: all.result,
     days: {},
     since,
@@ -238,7 +232,6 @@ async function stats(url, env) {
       visits: v.visits || 0,
       focus: v.focus || 0,
       clicks: v.click || 0,
-      examples: v.example || 0,
       results: v.result || 0,
     };
   }
@@ -247,7 +240,7 @@ async function stats(url, env) {
     return new Response(JSON.stringify(out, null, 2), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
   }
   const rows = dayKeys.slice().reverse().slice(0, 14)
-    .map((d) => `<tr><td>${d}</td><td>${out.days[d].visits}</td><td>${out.days[d].loads}</td><td>${out.days[d].examples}</td><td>${out.days[d].focus}</td><td>${out.days[d].clicks}</td><td>${out.days[d].results}</td><td>${out.days[d].checks}</td></tr>`).join('');
+    .map((d) => `<tr><td>${d}</td><td>${out.days[d].visits}</td><td>${out.days[d].loads}</td><td>${out.days[d].focus}</td><td>${out.days[d].clicks}</td><td>${out.days[d].results}</td><td>${out.days[d].checks}</td></tr>`).join('');
   const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>InternPilot counts</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:24px;max-width:640px}
@@ -265,12 +258,11 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #eee}small{color:#
 </div>
 <h2>Where they fall out</h2>
 <div class="n">
-<div class="b">Opened the example<b>${out.examples}</b></div>
 <div class="b">Reached the input<b>${out.focus}</b></div>
 <div class="b">Pressed check<b>${out.clicks}</b></div>
 <div class="b">Shown a result<b>${out.results}</b></div>
 </div>
-<table><tr><th>Day</th><th>Visits</th><th>Renders</th><th>Opened example</th><th>Reached input</th><th>Pressed check</th><th>Saw result</th><th>Checks</th></tr>${rows}</table>
-<p><small>Counted since ${since ? since.slice(0, 16).replace('T', ' ') + ' UTC' : 'the start'}. A visit is a browser's first page render of the day; renders count every reload, including a phone restoring a background tab. The funnel steps, including opening the example, count a browser once each, the first time it gets there. The example is its own counter: it is not a check and not a result. Anonymous counts only: no IP address, no device details, no posting content.</small></p>`;
+<table><tr><th>Day</th><th>Visits</th><th>Renders</th><th>Reached input</th><th>Pressed check</th><th>Saw result</th><th>Checks</th></tr>${rows}</table>
+<p><small>Counted since ${since ? since.slice(0, 16).replace('T', ' ') + ' UTC' : 'the start'}. A visit is a browser's first page render of the day; renders count every reload, including a phone restoring a background tab. The three funnel steps count a browser once each, the first time it gets there. Anonymous counts only: no IP address, no device details, no posting content.</small></p>`;
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
