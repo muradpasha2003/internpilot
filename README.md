@@ -39,5 +39,12 @@ Check an internship posting before you send your CV. Built for Egyptian students
 
 ```bash
 python3 -m http.server 8080   # then open http://localhost:8080
-node tests/run.mjs            # engine tests
+node tests/offline.mjs        # what CI runs: pure functions, no network
+node tests/run.mjs            # live checks against real sources, prints what it found
 ```
+
+`tests/offline.mjs` is the gate. It asserts the parsing, the wording signals, the odds arithmetic
+and the domain helpers, with `fetch` replaced by something that throws, so a function that starts
+reaching for the network fails the suite instead of going quiet. `tests/run.mjs` calls RDAP, DNS
+and a public text reader, so it is not in CI: a check that goes red because somebody else's service
+had a bad minute is worse than no check.

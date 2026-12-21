@@ -1,0 +1,36 @@
+name: ci
+
+# The offline checks only: parsing a posting, the wording signals, the odds arithmetic, the domain
+# helpers. tests/run.mjs talks to RDAP, DNS and a public text reader, so it stays a thing a person
+# runs; a badge that goes red when somebody else's service hiccups teaches people to ignore it.
+#
+# node --check runs over the page and the worker as well, because no test imports the browser code
+# and a syntax error there would otherwise reach the live page.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    name: offline checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: the page, the worker and the engine still parse
+        run: |
+          for f in app.js verify.js worker.js config.js example.js; do
+            node --check "$f"
+          done
+
+      - name: offline checks, no network
+        run: node tests/offline.mjs
