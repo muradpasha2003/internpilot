@@ -86,6 +86,34 @@ check('a refused fee is recorded as refused', negated.feeNegated, true);
 const arabic = v.analyseText('ادفع 200 جنيه للتقديم على الوظيفة');
 check('a fee asked for in Arabic is a fee', arabic.feeHit, true);
 
+// The way people actually write it: the fee word, the definite article, the amount. These all
+// came back false before the patterns allowed the article, which is the most common shape in
+// Egyptian Arabic and the single most important thing this tool is looking for.
+for (const phrase of [
+  'رسوم التسجيل 100 جنيه',
+  'رسوم التسجيل ١٠٠ جنيه',
+  'رسوم التقديم 150 جنيه',
+  'مصاريف التدريب 300 جنيه',
+  'الرسوم 100 جنيه',
+]) {
+  check('a fee stated as ' + JSON.stringify(phrase), v.analyseText(phrase).feeHit, true);
+}
+
+for (const phrase of ['بدون رسوم', 'التقديم مجانا', 'No fees at all']) {
+  check('a refused fee stays refused: ' + JSON.stringify(phrase), v.analyseText(phrase).feeHit, false);
+}
+
+// The same fee words in sentences that are not asking for money. These are what the new patterns
+// must not start catching.
+for (const phrase of [
+  'مصاريف الشهر زادت جدا',
+  'الرسوم مجانا للطلبة',
+  'دفعت مصاريف الجامعة امبارح',
+  'رسوم الدراسة غالية',
+]) {
+  check('ordinary money talk is not a fee request: ' + JSON.stringify(phrase), v.analyseText(phrase).feeHit, false);
+}
+
 // --- identity documents ---------------------------------------------------------------------
 check('a copy of an ID before any contract', v.idDocumentRequest('Send a copy of your national ID to apply.'), 'before_contract');
 check('an ID brought in person is ordinary', v.idDocumentRequest('Bring your national ID on the first day.'), 'in_person');
