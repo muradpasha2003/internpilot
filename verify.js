@@ -393,7 +393,12 @@ const FEE_PATTERNS = [
   /\bpay\s+(?:a\s+|the\s+)?(?:fee|deposit|amount)\b/i,
   /\b(?:fee|deposit)\s+of\s+\d/i,
   /\b(?:refundable|non-refundable)\s+deposit\b/i,
-  /رسوم\s*(?:تقديم|تسجيل|تدريب|اشتراك)/,
+  // «رسوم التسجيل 100 جنيه» is how people actually write it: the definite article sits between
+  // the fee word and the kind of fee, and the patterns without it missed the most common shape
+  // in Egyptian Arabic. «مصاريف» and «تكاليف» are the same ask in different words.
+  /(?:رسوم|مصاريف|تكاليف|تكلف[هة])\s*ال?\s*(?:تقديم|تسجيل|تدريب|اشتراك)/,
+  // A bare «الرسوم» only counts when an amount follows it, so «الرسوم مجانا» stays clean.
+  /(?:ال)?رسوم[\s:：،,-]{0,4}\d/,
   /(?:تدفع|دفع)\s*(?:مبلغ|رسوم|مقابل)/,
   /مقابل\s*مادي/,
   /كفال[هة]\s*مالي[هة]/,
